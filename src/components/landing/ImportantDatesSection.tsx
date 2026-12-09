@@ -177,7 +177,7 @@ export default function ImportantDatesSection() {
                       </div>
                     </div>
 
-                    {item.note && (
+                    {item.note && item.note.trim() !== '' && item.note !== 'Enter submission requirements or notes' && (
                       <div style={{ fontSize: '0.8rem', color: '#64748b', marginTop: '4px' }}>
                         {item.note}
                       </div>

@@ -508,6 +508,7 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
   const handleSaveDates = async () => {
     const orderedDates = datesList.map((d, index) => ({
       ...d,
+      note: d.note === 'Enter submission requirements or notes' ? '' : (d.note || '').trim(),
       sortOrder: index + 1
     }));
     setDatesList(orderedDates);
@@ -669,7 +670,7 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
       extendedDate: '',
       isExtended: false,
       isPassed: false,
-      note: 'Enter submission requirements or notes',
+      note: '',
       sortOrder: datesList.length + 1
     };
     setDatesList([...datesList, newItem]);
@@ -3127,6 +3128,21 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
                     >
                       <Trash2 size={18} />
                     </button>
+
+                    <div style={{ gridColumn: '2 / -1' }}>
+                      <label style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b' }}>Note / Subtitle (Optional)</label>
+                      <input
+                        type="text"
+                        value={item.note === 'Enter submission requirements or notes' ? '' : (item.note || '')}
+                        placeholder="Enter submission requirements or notes (leave blank to hide)"
+                        onChange={(e) => {
+                          const updated = [...datesList];
+                          updated[idx].note = e.target.value;
+                          setDatesList(updated);
+                        }}
+                        style={inputStyle}
+                      />
+                    </div>
                   </div>
                 ))}
               </div>
