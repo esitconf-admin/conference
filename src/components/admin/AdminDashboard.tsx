@@ -853,6 +853,18 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
     }));
   };
 
+  const handleMoveMemberInGroup = (groupId: string, memberIdx: number, dir: -1 | 1) => {
+    setCommitteesList(committeesList.map(g => {
+      if (g.id !== groupId) return g;
+      const targetIdx = memberIdx + dir;
+      if (targetIdx < 0 || targetIdx >= g.members.length) return g;
+      const reordered = [...g.members];
+      const [moved] = reordered.splice(memberIdx, 1);
+      reordered.splice(targetIdx, 0, moved);
+      return { ...g, members: reordered };
+    }));
+  };
+
   // Venue Handlers
   const handleSaveVenue = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -4934,7 +4946,7 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
                             key={mIdx}
                             style={{
                               display: 'grid',
-                              gridTemplateColumns: '1.2fr 1.5fr auto',
+                              gridTemplateColumns: 'auto 1.2fr 1.5fr auto',
                               gap: '10px',
                               alignItems: 'center',
                               padding: '10px 14px',
@@ -4943,6 +4955,48 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
                               border: '1px solid #e2e8f0'
                             }}
                           >
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                              <button
+                                type="button"
+                                onClick={() => handleMoveMemberInGroup(group.id, mIdx, -1)}
+                                disabled={mIdx === 0}
+                                style={{
+                                  background: '#ffffff',
+                                  border: '1px solid #cbd5e1',
+                                  borderRadius: '4px',
+                                  color: mIdx === 0 ? '#cbd5e1' : '#475569',
+                                  cursor: mIdx === 0 ? 'not-allowed' : 'pointer',
+                                  padding: '2px 4px',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  opacity: mIdx === 0 ? 0.35 : 1
+                                }}
+                                title="Move Member Up"
+                              >
+                                <ChevronUp size={13} />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleMoveMemberInGroup(group.id, mIdx, 1)}
+                                disabled={mIdx === group.members.length - 1}
+                                style={{
+                                  background: '#ffffff',
+                                  border: '1px solid #cbd5e1',
+                                  borderRadius: '4px',
+                                  color: mIdx === group.members.length - 1 ? '#cbd5e1' : '#475569',
+                                  cursor: mIdx === group.members.length - 1 ? 'not-allowed' : 'pointer',
+                                  padding: '2px 4px',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  opacity: mIdx === group.members.length - 1 ? 0.35 : 1
+                                }}
+                                title="Move Member Down"
+                              >
+                                <ChevronDown size={13} />
+                              </button>
+                            </div>
                             <input
                               type="text"
                               value={member.name}
