@@ -9,8 +9,6 @@ export default function ImportantDatesSection() {
   const { content } = useConferenceData();
   const { dates } = content;
 
-  const sortedDates = [...dates].sort((a, b) => a.sortOrder - b.sortOrder);
-
   return (
     <section id="dates" className="section section-alt">
       <div className="container">
@@ -96,7 +94,7 @@ export default function ImportantDatesSection() {
             </h2>
 
             <div style={{ display: 'grid', gap: '20px' }}>
-              {sortedDates.map((item) => (
+              {dates.map((item) => (
                 <div
                   key={item.id}
                   style={{

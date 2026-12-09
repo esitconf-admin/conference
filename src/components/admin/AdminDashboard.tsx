@@ -506,7 +506,12 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
   };
 
   const handleSaveDates = async () => {
-    const success = await updateImportantDates(datesList);
+    const orderedDates = datesList.map((d, index) => ({
+      ...d,
+      sortOrder: index + 1
+    }));
+    setDatesList(orderedDates);
+    const success = await updateImportantDates(orderedDates);
     if (success) {
       showSuccess('Important dates timeline updated successfully!');
     } else {
@@ -671,7 +676,20 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
   };
 
   const handleDeleteDate = (id: string) => {
-    setDatesList(datesList.filter(d => d.id !== id));
+    setDatesList(
+      datesList
+        .filter(d => d.id !== id)
+        .map((d, index) => ({ ...d, sortOrder: index + 1 }))
+    );
+  };
+
+  const handleMoveDate = (idx: number, dir: -1 | 1) => {
+    const targetIdx = idx + dir;
+    if (targetIdx < 0 || targetIdx >= datesList.length) return;
+    const reordered = [...datesList];
+    const [moved] = reordered.splice(idx, 1);
+    reordered.splice(targetIdx, 0, moved);
+    setDatesList(reordered.map((d, index) => ({ ...d, sortOrder: index + 1 })));
   };
 
   // News handlers
@@ -2990,11 +3008,54 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
                       border: '1px solid #e2e8f0',
                       backgroundColor: '#f8fafc',
                       display: 'grid',
-                      gridTemplateColumns: '2fr 1.5fr 1.5fr auto auto',
+                      gridTemplateColumns: 'auto 2fr 1.5fr 1.5fr auto auto',
                       gap: '12px',
                       alignItems: 'center'
                     }}
                   >
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', marginTop: '14px' }}>
+                      <button
+                        type="button"
+                        onClick={() => handleMoveDate(idx, -1)}
+                        disabled={idx === 0}
+                        style={{
+                          background: '#ffffff',
+                          border: '1px solid #cbd5e1',
+                          borderRadius: '4px',
+                          color: idx === 0 ? '#cbd5e1' : '#475569',
+                          cursor: idx === 0 ? 'not-allowed' : 'pointer',
+                          padding: '2px 4px',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          opacity: idx === 0 ? 0.35 : 1
+                        }}
+                        title="Move Milestone Up"
+                      >
+                        <ChevronUp size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleMoveDate(idx, 1)}
+                        disabled={idx === datesList.length - 1}
+                        style={{
+                          background: '#ffffff',
+                          border: '1px solid #cbd5e1',
+                          borderRadius: '4px',
+                          color: idx === datesList.length - 1 ? '#cbd5e1' : '#475569',
+                          cursor: idx === datesList.length - 1 ? 'not-allowed' : 'pointer',
+                          padding: '2px 4px',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          opacity: idx === datesList.length - 1 ? 0.35 : 1
+                        }}
+                        title="Move Milestone Down"
+                      >
+                        <ChevronDown size={14} />
+                      </button>
+                    </div>
+
                     <div>
                       <label style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b' }}>Milestone Title</label>
                       <input
