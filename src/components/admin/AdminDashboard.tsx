@@ -16,7 +16,8 @@ import { useConferenceData } from '../../lib/context/ConferenceDataContext';
 import {
   ImportantDateItem, NewsItem, KeynoteSpeaker, UserProfile,
   EmailTemplateConfig, ConferenceSEOMetadata, ManuscriptSubmission, ReviewEvaluation, GuidelineItem,
-  PricingTier, BankPaymentInfo, CommitteeGroup, VenueInfo, SponsorItem, PreviousConferenceItem
+  PricingTier, BankPaymentInfo, CommitteeGroup, VenueInfo, SponsorItem, PreviousConferenceItem,
+  QuickInfoCardItem, QuickInfoIconKey
 } from '../../lib/types';
 import { sendConferenceEmail } from '../../lib/email/emailService';
 import { getAllSubmissions, updateSubmissionStatus } from '../../lib/submission/submissionService';
@@ -54,10 +55,11 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
     updateTracksAndGuidelines,
     updateSponsors,
     updatePreviousConferences,
+    updateQuickInfoCards,
     updateContactInfo
   } = useConferenceData();
 
-  const [activeTab, setActiveTab] = useState<'overview' | 'hero' | 'dates' | 'news' | 'keynotes' | 'tracks' | 'pricing' | 'bank' | 'committees' | 'venue' | 'sponsors' | 'previousConferences' | 'submissions' | 'users' | 'templates' | 'seo' | 'email'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'hero' | 'quickMenus' | 'dates' | 'news' | 'keynotes' | 'tracks' | 'pricing' | 'bank' | 'committees' | 'venue' | 'sponsors' | 'previousConferences' | 'submissions' | 'users' | 'templates' | 'seo' | 'email'>('overview');
   const [tabsExpanded, setTabsExpanded] = useState<boolean>(false);
   const tabsContainerRef = useRef<HTMLDivElement>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -128,6 +130,55 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
   });
   const [sponsorsList, setSponsorsList] = useState<SponsorItem[]>(content.sponsors || []);
   const [previousConferencesList, setPreviousConferencesList] = useState<PreviousConferenceItem[]>(content.previousConferences || []);
+
+  const buildDefaultQuickCards = (cfg: typeof content): QuickInfoCardItem[] => [
+    {
+      id: 'dates',
+      title: 'Important Dates - Extended !!',
+      subtitle: 'List of important dates, authors should pay attention to.',
+      icon: 'calendar',
+      iconColor: '#f59e0b',
+      bgColor: '#fffbeb',
+      link: '#dates',
+      linkLabel: 'More details'
+    },
+    {
+      id: 'venue',
+      title: 'Venue',
+      subtitle: `${cfg.hero.venueName}, ${cfg.hero.venueCityCountry}`,
+      icon: 'map-pin',
+      iconColor: '#0284c7',
+      bgColor: '#f0f9ff',
+      link: '#venue',
+      linkLabel: 'More details'
+    },
+    {
+      id: 'committee',
+      title: 'Committee',
+      subtitle: 'Advisory Chairs, International Board & Scientific Committee',
+      icon: 'users',
+      iconColor: '#059669',
+      bgColor: '#ecfdf5',
+      link: '#committee',
+      linkLabel: 'More details'
+    },
+    {
+      id: 'inquiries',
+      title: 'General Inquiries',
+      subtitle: `The ESIT Chairman: ${cfg.contactInfo.chairperson}\nE-mail: ${cfg.contactInfo.chairpersonEmail}`,
+      icon: 'help-circle',
+      iconColor: '#dc2626',
+      bgColor: '#fef2f2',
+      link: '#contact',
+      linkLabel: 'More details'
+    }
+  ];
+
+  const [quickCardsList, setQuickCardsList] = useState<QuickInfoCardItem[]>(
+    content.quickInfoCards && content.quickInfoCards.length > 0
+      ? content.quickInfoCards
+      : buildDefaultQuickCards(content)
+  );
 
   const normalizeGuidelineItems = (list?: (string | GuidelineItem)[]): GuidelineItem[] => {
     if (!list || list.length === 0) return [];
@@ -352,6 +403,11 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
     }
     if (content.previousConferences) {
       setPreviousConferencesList(content.previousConferences);
+    }
+    if (content.quickInfoCards && content.quickInfoCards.length > 0) {
+      setQuickCardsList(content.quickInfoCards);
+    } else {
+      setQuickCardsList(buildDefaultQuickCards(content));
     }
   }, [content]);
 
@@ -973,6 +1029,51 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
     setPreviousConferencesList(updated);
   };
 
+  // Quick Menu Cards Handlers
+  const handleSaveQuickCards = async () => {
+    const cleanCards = quickCardsList.map(c => ({
+      ...c,
+      title: c.title.trim(),
+      subtitle: c.subtitle.trim(),
+      link: c.link.trim() || '#',
+      linkLabel: c.linkLabel.trim() || 'More details'
+    }));
+    setQuickCardsList(cleanCards);
+    const success = await updateQuickInfoCards(cleanCards);
+    if (success) {
+      showSuccess('Quick menu cards updated successfully!');
+    } else {
+      showError('Saved locally, but failed to write to live cloud database. Please verify your admin login.');
+    }
+  };
+
+  const handleAddQuickCard = () => {
+    const newCard: QuickInfoCardItem = {
+      id: 'qc_' + Date.now(),
+      title: 'New Quick Menu',
+      subtitle: 'Short description for this quick navigation card...',
+      icon: 'file-text',
+      iconColor: '#0f3d3e',
+      bgColor: '#f0fdfa',
+      link: '#tracks',
+      linkLabel: 'More details'
+    };
+    setQuickCardsList([...quickCardsList, newCard]);
+  };
+
+  const handleDeleteQuickCard = (id: string) => {
+    setQuickCardsList(quickCardsList.filter(c => c.id !== id));
+  };
+
+  const handleMoveQuickCard = (idx: number, dir: -1 | 1) => {
+    const targetIdx = idx + dir;
+    if (targetIdx < 0 || targetIdx >= quickCardsList.length) return;
+    const updated = [...quickCardsList];
+    const [moved] = updated.splice(idx, 1);
+    updated.splice(targetIdx, 0, moved);
+    setQuickCardsList(updated);
+  };
+
   // Reviewer role toggler
   const handleRoleToggle = async (uid: string, currentRoles: string[]) => {
     const isNowReviewer = !currentRoles.includes('reviewer');
@@ -1190,6 +1291,7 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
   const adminTabsList = [
     { id: 'overview' as const, label: 'Overview & Summary', icon: BarChart3 },
     { id: 'hero' as const, label: 'Hero & Poster', icon: Edit3 },
+    { id: 'quickMenus' as const, label: 'Quick Menus', icon: LayoutGrid, badge: quickCardsList.length },
     { id: 'seo' as const, label: 'SEO & Social Share Preview', icon: Globe },
     { id: 'dates' as const, label: 'Important Dates', icon: Calendar, badge: datesList.length },
     { id: 'news' as const, label: 'News & Updates', icon: Bell, badge: newsList.length },
@@ -1318,6 +1420,7 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
               </optgroup>
               <optgroup label="Conference Content">
                 <option value="hero">Hero & Poster</option>
+                <option value="quickMenus">Quick Menus ({quickCardsList.length})</option>
                 <option value="seo">SEO & Social Share Preview</option>
                 <option value="dates">Important Dates ({datesList.length})</option>
                 <option value="news">News & Updates ({newsList.length})</option>
@@ -3005,6 +3108,220 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
                   </div>
                 </div>
 
+              </div>
+            </div>
+          )}
+
+          {/* TAB 2B: QUICK MENU CARDS */}
+          {activeTab === 'quickMenus' && (
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
+                <div>
+                  <h4 style={{ margin: 0, color: '#0f3d3e', fontSize: '1.15rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <LayoutGrid size={20} color="#0f3d3e" /> Quick Menu Cards
+                  </h4>
+                  <p style={{ margin: '4px 0 0 0', color: '#64748b', fontSize: '0.88rem' }}>
+                    Edit the quick-access cards displayed directly beneath the Hero banner on the main landing page.
+                  </p>
+                </div>
+                <div style={{ display: 'flex', gap: '10px' }}>
+                  <button type="button" onClick={handleAddQuickCard} className="btn btn-outline-primary btn-sm">
+                    <Plus size={16} /> Add Card
+                  </button>
+                  <button type="button" onClick={handleSaveQuickCards} className="btn btn-primary btn-sm">
+                    <Save size={16} /> Save Quick Menus
+                  </button>
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gap: '16px' }}>
+                {quickCardsList.map((card, idx) => (
+                  <div
+                    key={card.id}
+                    style={{
+                      padding: '18px 20px',
+                      borderRadius: '12px',
+                      border: '1px solid #e2e8f0',
+                      backgroundColor: '#f8fafc',
+                      display: 'grid',
+                      gridTemplateColumns: 'auto 1fr auto',
+                      gap: '14px',
+                      alignItems: 'start'
+                    }}
+                  >
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '4px' }}>
+                      <button
+                        type="button"
+                        onClick={() => handleMoveQuickCard(idx, -1)}
+                        disabled={idx === 0}
+                        style={{
+                          background: '#ffffff',
+                          border: '1px solid #cbd5e1',
+                          borderRadius: '4px',
+                          color: idx === 0 ? '#cbd5e1' : '#475569',
+                          cursor: idx === 0 ? 'not-allowed' : 'pointer',
+                          padding: '3px 5px',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          opacity: idx === 0 ? 0.35 : 1
+                        }}
+                        title="Move Card Up"
+                      >
+                        <ChevronUp size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleMoveQuickCard(idx, 1)}
+                        disabled={idx === quickCardsList.length - 1}
+                        style={{
+                          background: '#ffffff',
+                          border: '1px solid #cbd5e1',
+                          borderRadius: '4px',
+                          color: idx === quickCardsList.length - 1 ? '#cbd5e1' : '#475569',
+                          cursor: idx === quickCardsList.length - 1 ? 'not-allowed' : 'pointer',
+                          padding: '3px 5px',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          opacity: idx === quickCardsList.length - 1 ? 0.35 : 1
+                        }}
+                        title="Move Card Down"
+                      >
+                        <ChevronDown size={14} />
+                      </button>
+                    </div>
+
+                    <div style={{ display: 'grid', gap: '12px' }}>
+                      <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 0.7fr 0.7fr', gap: '12px' }}>
+                        <div>
+                          <label style={labelStyle}>Card Title *</label>
+                          <input
+                            type="text"
+                            value={card.title}
+                            onChange={(e) => {
+                              const updated = [...quickCardsList];
+                              updated[idx] = { ...updated[idx], title: e.target.value };
+                              setQuickCardsList(updated);
+                            }}
+                            style={inputStyle}
+                          />
+                        </div>
+
+                        <div>
+                          <label style={labelStyle}>Icon</label>
+                          <select
+                            value={card.icon}
+                            onChange={(e) => {
+                              const updated = [...quickCardsList];
+                              updated[idx] = { ...updated[idx], icon: e.target.value as QuickInfoIconKey };
+                              setQuickCardsList(updated);
+                            }}
+                            style={inputStyle}
+                          >
+                            <option value="calendar">Calendar</option>
+                            <option value="map-pin">Map Pin (Venue)</option>
+                            <option value="users">Users (Committee)</option>
+                            <option value="help-circle">Help / Inquiries</option>
+                            <option value="bell">Bell (News)</option>
+                            <option value="award">Award / Sponsors</option>
+                            <option value="file-text">Document / Paper</option>
+                            <option value="globe">Globe / Online</option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label style={labelStyle}>Icon Color</label>
+                          <input
+                            type="color"
+                            value={card.iconColor}
+                            onChange={(e) => {
+                              const updated = [...quickCardsList];
+                              updated[idx] = { ...updated[idx], iconColor: e.target.value };
+                              setQuickCardsList(updated);
+                            }}
+                            style={{ ...inputStyle, padding: '3px', height: '38px', cursor: 'pointer' }}
+                          />
+                        </div>
+
+                        <div>
+                          <label style={labelStyle}>Icon Bg</label>
+                          <input
+                            type="color"
+                            value={card.bgColor}
+                            onChange={(e) => {
+                              const updated = [...quickCardsList];
+                              updated[idx] = { ...updated[idx], bgColor: e.target.value };
+                              setQuickCardsList(updated);
+                            }}
+                            style={{ ...inputStyle, padding: '3px', height: '38px', cursor: 'pointer' }}
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label style={labelStyle}>Subtitle / Description (supports multiple lines)</label>
+                        <textarea
+                          rows={2}
+                          value={card.subtitle}
+                          onChange={(e) => {
+                            const updated = [...quickCardsList];
+                            updated[idx] = { ...updated[idx], subtitle: e.target.value };
+                            setQuickCardsList(updated);
+                          }}
+                          style={{ ...inputStyle, fontFamily: 'inherit', resize: 'vertical' }}
+                        />
+                      </div>
+
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                        <div>
+                          <label style={labelStyle}>Link Target (Section #id or URL)</label>
+                          <input
+                            type="text"
+                            value={card.link}
+                            placeholder="e.g. #dates, #venue, #committee, #contact"
+                            onChange={(e) => {
+                              const updated = [...quickCardsList];
+                              updated[idx] = { ...updated[idx], link: e.target.value };
+                              setQuickCardsList(updated);
+                            }}
+                            style={inputStyle}
+                          />
+                        </div>
+                        <div>
+                          <label style={labelStyle}>Link Label</label>
+                          <input
+                            type="text"
+                            value={card.linkLabel}
+                            placeholder="e.g. More details"
+                            onChange={(e) => {
+                              const updated = [...quickCardsList];
+                              updated[idx] = { ...updated[idx], linkLabel: e.target.value };
+                              setQuickCardsList(updated);
+                            }}
+                            style={inputStyle}
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteQuickCard(card.id)}
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        color: '#ef4444',
+                        cursor: 'pointer',
+                        padding: '6px',
+                        marginTop: '4px'
+                      }}
+                      title="Delete Card"
+                    >
+                      <Trash2 size={18} />
+                    </button>
+                  </div>
+                ))}
               </div>
             </div>
           )}

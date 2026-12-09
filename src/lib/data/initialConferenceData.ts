@@ -418,6 +418,48 @@ Prof. Dr. David T.W. Lin (National University of Tainan, Taiwan) – Low Grade W
       description: 'Successfully connected 300+ researchers globally via digital interactive sessions and Scopus-indexed proceedings.'
     }
   ],
+  quickInfoCards: [
+    {
+      id: 'dates',
+      title: 'Important Dates - Extended !!',
+      subtitle: 'List of important dates, authors should pay attention to.',
+      icon: 'calendar',
+      iconColor: '#f59e0b',
+      bgColor: '#fffbeb',
+      link: '#dates',
+      linkLabel: 'More details'
+    },
+    {
+      id: 'venue',
+      title: 'Venue',
+      subtitle: 'Pattaya Exhibition & Convention Hall, Pattaya, Thailand',
+      icon: 'map-pin',
+      iconColor: '#0284c7',
+      bgColor: '#f0f9ff',
+      link: '#venue',
+      linkLabel: 'More details'
+    },
+    {
+      id: 'committee',
+      title: 'Committee',
+      subtitle: 'Advisory Chairs, International Board & Scientific Committee',
+      icon: 'users',
+      iconColor: '#059669',
+      bgColor: '#ecfdf5',
+      link: '#committee',
+      linkLabel: 'More details'
+    },
+    {
+      id: 'inquiries',
+      title: 'General Inquiries',
+      subtitle: 'The ESIT Chairman: Assoc. Prof. Dr. Rattanakorn Phadungthin\nE-mail: esitconf@gmail.com',
+      icon: 'help-circle',
+      iconColor: '#dc2626',
+      bgColor: '#fef2f2',
+      link: '#contact',
+      linkLabel: 'More details'
+    }
+  ],
   contactInfo: {
     chairperson: 'Assoc. Prof. Dr. Rattanakorn Phadungthin',
     chairpersonEmail: 'esitconf@gmail.com',

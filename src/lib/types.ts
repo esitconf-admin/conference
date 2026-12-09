@@ -153,6 +153,19 @@ export interface PreviousConferenceItem {
   description?: string;
 }
 
+export type QuickInfoIconKey = 'calendar' | 'map-pin' | 'users' | 'help-circle' | 'bell' | 'award' | 'file-text' | 'globe';
+
+export interface QuickInfoCardItem {
+  id: string;
+  title: string;
+  subtitle: string;
+  icon: QuickInfoIconKey;
+  iconColor: string;
+  bgColor: string;
+  link: string;
+  linkLabel: string;
+}
+
 export interface ConferenceContent {
   id: string;
   updatedAt: string;
@@ -174,6 +187,7 @@ export interface ConferenceContent {
   reviewerGuidelines?: (string | GuidelineItem)[];
   sponsors?: SponsorItem[];
   previousConferences?: PreviousConferenceItem[];
+  quickInfoCards?: QuickInfoCardItem[];
   contactInfo: {
     chairperson: string;
     chairpersonEmail: string;

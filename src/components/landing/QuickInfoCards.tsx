@@ -1,22 +1,33 @@
 'use client';
 
 import React from 'react';
-import { Calendar, MapPin, Users, HelpCircle, ArrowRight } from 'lucide-react';
+import { Calendar, MapPin, Users, HelpCircle, Bell, Award, FileText, Globe, ArrowRight } from 'lucide-react';
 import { useConferenceData } from '../../lib/context/ConferenceDataContext';
+import { QuickInfoCardItem, QuickInfoIconKey } from '../../lib/types';
+
+const ICON_MAP: Record<QuickInfoIconKey, React.ComponentType<{ size?: number; color?: string; strokeWidth?: number }>> = {
+  'calendar': Calendar,
+  'map-pin': MapPin,
+  'users': Users,
+  'help-circle': HelpCircle,
+  'bell': Bell,
+  'award': Award,
+  'file-text': FileText,
+  'globe': Globe,
+};
 
 export default function QuickInfoCards() {
   const { content } = useConferenceData();
   const { contactInfo } = content;
 
-  const cards = [
+  const defaultCards: QuickInfoCardItem[] = [
     {
       id: 'dates',
       title: 'Important Dates - Extended !!',
       subtitle: 'List of important dates, authors should pay attention to.',
-      icon: Calendar,
+      icon: 'calendar',
       iconColor: '#f59e0b',
       bgColor: '#fffbeb',
-      badge: 'Extended',
       link: '#dates',
       linkLabel: 'More details'
     },
@@ -24,7 +35,7 @@ export default function QuickInfoCards() {
       id: 'venue',
       title: 'Venue',
       subtitle: `${content.hero.venueName}, ${content.hero.venueCityCountry}`,
-      icon: MapPin,
+      icon: 'map-pin',
       iconColor: '#0284c7',
       bgColor: '#f0f9ff',
       link: '#venue',
@@ -34,7 +45,7 @@ export default function QuickInfoCards() {
       id: 'committee',
       title: 'Committee',
       subtitle: 'Advisory Chairs, International Board & Scientific Committee',
-      icon: Users,
+      icon: 'users',
       iconColor: '#059669',
       bgColor: '#ecfdf5',
       link: '#committee',
@@ -44,13 +55,17 @@ export default function QuickInfoCards() {
       id: 'inquiries',
       title: 'General Inquiries',
       subtitle: `The ESIT Chairman: ${contactInfo.chairperson}\nE-mail: ${contactInfo.chairpersonEmail}`,
-      icon: HelpCircle,
+      icon: 'help-circle',
       iconColor: '#dc2626',
       bgColor: '#fef2f2',
       link: '#contact',
       linkLabel: 'More details'
     }
   ];
+
+  const cards = content.quickInfoCards && content.quickInfoCards.length > 0
+    ? content.quickInfoCards
+    : defaultCards;
 
   return (
     <section style={{
@@ -65,7 +80,8 @@ export default function QuickInfoCards() {
           gap: '24px'
         }}>
           {cards.map((card) => {
-            const Icon = card.icon;
+            const Icon = ICON_MAP[card.icon] || HelpCircle;
+            const isExternal = /^https?:\/\//i.test(card.link);
             return (
               <div
                 key={card.id}
@@ -131,7 +147,9 @@ export default function QuickInfoCards() {
                 </div>
 
                 <a
-                  href={card.link}
+                  href={card.link || '#'}
+                  target={isExternal ? '_blank' : undefined}
+                  rel={isExternal ? 'noopener noreferrer' : undefined}
                   style={{
                     display: 'inline-flex',
                     alignItems: 'center',
@@ -146,7 +164,7 @@ export default function QuickInfoCards() {
                   onMouseEnter={(e) => e.currentTarget.style.color = '#f59e0b'}
                   onMouseLeave={(e) => e.currentTarget.style.color = '#0f3d3e'}
                 >
-                  <span>{card.linkLabel}</span>
+                  <span>{card.linkLabel || 'More details'}</span>
                   <ArrowRight size={14} />
                 </a>
               </div>
