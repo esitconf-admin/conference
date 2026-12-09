@@ -170,7 +170,8 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
     chairpersonEmail: 'esitconf@gmail.com',
     secretariatEmail: 'esitconf@gmail.com',
     phone: '',
-    address: 'College of Industrial Technology, KMUTNB, 1518 Pracharat 1 Rd, Bangkok 10800, Thailand'
+    address: 'College of Industrial Technology, KMUTNB, 1518 Pracharat 1 Rd, Bangkok 10800, Thailand',
+    organizedBy: "Organized by College of Industrial Technology (CIT), King Mongkut's University of Technology North Bangkok (KMUTNB), Thailand."
   });
 
   // SEO & Social Preview Form
@@ -2713,6 +2714,20 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
                     style={{ ...inputStyle, fontFamily: 'inherit' }}
                     placeholder="e.g. College of Industrial Technology, KMUTNB..."
                   />
+                </div>
+
+                <div>
+                  <label style={labelStyle}>Footer &ldquo;Organized By&rdquo; Text</label>
+                  <textarea
+                    rows={2}
+                    value={contactForm.organizedBy ?? "Organized by College of Industrial Technology (CIT), King Mongkut's University of Technology North Bangkok (KMUTNB), Thailand."}
+                    onChange={(e) => setContactForm({ ...contactForm, organizedBy: e.target.value })}
+                    style={{ ...inputStyle, fontFamily: 'inherit' }}
+                    placeholder="e.g. Organized by College of Industrial Technology (CIT), KMUTNB, Thailand."
+                  />
+                  <span style={{ fontSize: '0.74rem', color: '#64748b', marginTop: '2px', display: 'block' }}>
+                    Displayed under the logo in the website Footer. Leave blank to hide.
+                  </span>
                 </div>
               </div>
 

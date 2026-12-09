@@ -65,9 +65,11 @@ export default function Footer({ onOpenPDPA, onOpenAdmin, onOpenAuth }: FooterPr
               </div>
             </div>
 
-            <p style={{ fontSize: '0.88rem', lineHeight: '1.6', color: '#94a3b8', marginBottom: '16px' }}>
-              Organized by College of Industrial Technology (CIT), King Mongkut&apos;s University of Technology North Bangkok (KMUTNB), Thailand.
-            </p>
+            {(contactInfo?.organizedBy ?? "Organized by College of Industrial Technology (CIT), King Mongkut's University of Technology North Bangkok (KMUTNB), Thailand.").trim() && (
+              <p style={{ fontSize: '0.88rem', lineHeight: '1.6', color: '#94a3b8', marginBottom: '16px' }}>
+                {contactInfo?.organizedBy ?? "Organized by College of Industrial Technology (CIT), King Mongkut's University of Technology North Bangkok (KMUTNB), Thailand."}
+              </p>
+            )}
 
             <button
               onClick={onOpenPDPA}

@@ -422,6 +422,7 @@ Prof. Dr. David T.W. Lin (National University of Tainan, Taiwan) – Low Grade W
     chairperson: 'Assoc. Prof. Dr. Rattanakorn Phadungthin',
     chairpersonEmail: 'esitconf@gmail.com',
     secretariatEmail: 'esitconf@gmail.com',
-    address: 'College of Industrial Technology, KMUTNB, 1518 Pracharat 1 Rd, Bangkok 10800, Thailand'
+    address: 'College of Industrial Technology, KMUTNB, 1518 Pracharat 1 Rd, Bangkok 10800, Thailand',
+    organizedBy: "Organized by College of Industrial Technology (CIT), King Mongkut's University of Technology North Bangkok (KMUTNB), Thailand."
   }
 };

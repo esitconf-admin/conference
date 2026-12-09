@@ -180,6 +180,7 @@ export interface ConferenceContent {
     secretariatEmail: string;
     phone?: string;
     address: string;
+    organizedBy?: string;
   };
 }
 
