@@ -1,13 +1,28 @@
 'use client';
 
 import React from 'react';
-import { CreditCard, Check, Building2, Copy, CheckCheck } from 'lucide-react';
+import { CreditCard, Calendar, Building2, Copy, CheckCheck } from 'lucide-react';
 import { useConferenceData } from '../../lib/context/ConferenceDataContext';
 
 export default function RegistrationPricingSection() {
   const { content } = useConferenceData();
-  const { pricing, bankInfo } = content;
+  const { pricing, bankInfo, dates } = content;
   const [copiedAccount, setCopiedAccount] = React.useState(false);
+
+  const earlyBirdDateItem = (dates || []).find(d => /early[- ]?bird/i.test(d.title));
+  const earlyBirdDeadline = earlyBirdDateItem
+    ? (earlyBirdDateItem.isExtended && earlyBirdDateItem.extendedDate
+        ? earlyBirdDateItem.extendedDate
+        : earlyBirdDateItem.originalDate)
+    : null;
+
+  const formatFee = (fee: string, currency?: string) => {
+    const trimmedFee = (fee || '').trim();
+    const trimmedCurrency = (currency || '').trim();
+    if (!trimmedCurrency) return trimmedFee;
+    if (trimmedFee.toUpperCase().includes(trimmedCurrency.toUpperCase())) return trimmedFee;
+    return `${trimmedFee} ${trimmedCurrency}`;
+  };
 
   const copyToClipboard = (text: string) => {
     navigator.clipboard.writeText(text);
@@ -26,6 +41,24 @@ export default function RegistrationPricingSection() {
           <p className="section-description">
             Transparent pricing categories for authors, students, and attendees with flexible payment options.
           </p>
+          {earlyBirdDeadline && (
+            <div style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '8px',
+              marginTop: '14px',
+              padding: '8px 16px',
+              backgroundColor: '#fffbeb',
+              border: '1px solid #fde68a',
+              borderRadius: '9999px',
+              color: '#b45309',
+              fontSize: '0.88rem',
+              fontWeight: 700
+            }}>
+              <Calendar size={16} color="#d97706" />
+              <span>Early-Bird Registration Deadline: {earlyBirdDeadline}</span>
+            </div>
+          )}
         </div>
 
         {/* Pricing Cards */}
@@ -67,31 +100,31 @@ export default function RegistrationPricingSection() {
                   border: '1px solid #f1f5f9'
                 }}>
                   <div style={{ fontSize: '0.75rem', color: '#64748b', textTransform: 'uppercase', fontWeight: 700 }}>
-                    Early-Bird Rate
+                    Early-Bird Rate{earlyBirdDeadline ? ` (Until ${earlyBirdDeadline})` : ''}
                   </div>
-                  <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#f59e0b', margin: '4px 0' }}>
-                    {tier.earlyBirdFee}
+                  <div style={{ fontSize: '1.6rem', fontWeight: 800, color: '#f59e0b', margin: '4px 0 8px 0' }}>
+                    {formatFee(tier.earlyBirdFee, tier.currency)}
                   </div>
-                  <div style={{ fontSize: '0.82rem', color: '#94a3b8' }}>
-                    Regular: {tier.regularFee}
+                  <div style={{ fontSize: '1.08rem', fontWeight: 700, color: '#334155' }}>
+                    Regular: {formatFee(tier.regularFee, tier.currency)}
                   </div>
                 </div>
 
-                <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: '10px' }}>
-                  {tier.features.map((feat, fIdx) => (
-                    <li key={fIdx} style={{
-                      display: 'flex',
-                      alignItems: 'flex-start',
-                      gap: '8px',
-                      fontSize: '0.85rem',
-                      color: '#475569',
-                      lineHeight: '1.4'
-                    }}>
-                      <Check size={16} color="#10b981" style={{ flexShrink: 0, marginTop: '2px' }} />
-                      <span>{feat}</span>
-                    </li>
-                  ))}
-                </ul>
+                {tier.features.filter(f => f.trim() !== '').length > 0 && (
+                  <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: '10px' }}>
+                    {tier.features
+                      .filter(f => f.trim() !== '')
+                      .map((feat, fIdx) => (
+                        <li key={fIdx} style={{
+                          fontSize: '0.85rem',
+                          color: '#475569',
+                          lineHeight: '1.4'
+                        }}>
+                          {feat}
+                        </li>
+                      ))}
+                  </ul>
+                )}
               </div>
             </div>
           ))}

@@ -127,7 +127,9 @@ conference/
 ## 4. Key Functional Modules
 
 ### 4.1. Public Landing Page & CMS Components
-- **Dynamic Hero Section**: Displays edition title, dates, venue, and customizable primary/gradient background colors managed via the Admin Color Picker.
+- **Dynamic Hero Section & Poster Frame**: Displays edition title, dates, venue, customizable gradient background colors, and a full-width, uncropped announcement poster with an unobstructed footer bar and lightbox zoom.
+- **Quick Menu Cards (`QuickInfoCards.tsx`)**: Live-editable quick-access navigation cards (title, multiline subtitle, icon, colors, target link) beneath the Hero banner.
+- **Registration & Pricing (`RegistrationPricingSection.tsx`)**: Displays Early-Bird Registration Deadline from `Important Dates`, currency units, prominent Regular fee typography, and bank transfer details.
 - **Conference Tracks & Guidelines**: Features downloadable IEEE templates, topic taxonomies, and clear author/reviewer submission rules.
 - **Sponsors & Academic Partners**: Displays organized partner logos with automatic Google Drive image parsing (`formatGoogleDriveImageUrl`).
 - **Previous Conferences Archive**: Showcases historical editions with direct links to:
@@ -203,20 +205,21 @@ sequenceDiagram
 
 - **Executive Overview**: High-level statistical cards showing total submissions, unassigned papers, papers under review, evaluated count, and acceptance rate.
 - **Live Content CMS Tabs**:
-  1. `Hero & Colors`: Title, dates, venue, and background color picker.
-  2. `Important Dates`: Add, edit, reorder, or extend milestone deadlines.
-  3. `News & Updates`: Publish news items with downloadable PDF attachments.
-  4. `Keynotes`: Manage speakers, titles, bios, Google Drive photos, and presentation sequence (reorder via Up/Down buttons, position selector, or drag-and-drop cards).
-  5. `Tracks & Guidelines`: Configure conference research tracks, dynamic topic lists (one per line with automatic blank-line sanitation), and IEEE author/reviewer submission guidelines with optional external links/labels. Supports track and guideline reordering (Up/Down) with live Firestore cloud persistence (`conference_content/main`) and immediate UI synchronization across landing page Call for Papers and the Manuscript Submission wizard.
-  6. `Pricing & Bank`: Registration fees, bank name, account number, SWIFT code.
-  7. `Committees`: Organize leadership, scientific, and organizing committees.
-  8. `Venue & Travel`: Map URL, hotel info, airport transit instructions.
-  9. `Sponsors & Partners`: Manage sponsor logos with Google Drive support.
-  10. `Past Conferences`: Manage archives with Google Drive links for schedules, proceedings, and photos.
-  11. `Submissions Management`: Assign reviewers, view evaluations, update status, and **Export All to CSV**.
-  12. `User & Reviewer Roles`: Appoint reviewers, toggle admin permissions, suspend/activate accounts.
-  13. `Email Templates`: Edit customizable transactional email templates.
-  14. `Email API Tester`: Live testing tool to verify Google Apps Script webhook integration.
+  1. `Hero & Colors`: Title, dates, venue, background color picker, and live-editable Footer `"Organized By"` text.
+  2. `Quick Menus`: Add, edit, reorder (Up/Down), and style the quick-access cards below the Hero banner.
+  3. `Important Dates`: Add, edit (including optional note/subtitle), reorder (Up/Down, preserved exactly on the main site), or extend milestone deadlines.
+  4. `News & Updates`: Publish news items with downloadable PDF attachments.
+  5. `Keynotes`: Manage speakers, titles, bios, Google Drive photos, and presentation sequence (reorder via Up/Down buttons, position selector, or drag-and-drop cards).
+  6. `Tracks & Guidelines`: Configure conference research tracks, dynamic topic lists (one per line with automatic blank-line sanitation), and IEEE author/reviewer submission guidelines with optional external links/labels. Supports track and guideline reordering (Up/Down) with live Firestore cloud persistence (`conference_content/main`) and immediate UI synchronization across landing page Call for Papers and the Manuscript Submission wizard.
+  7. `Pricing & Bank`: Registration fees, currency units, bank name, account number, SWIFT code.
+  8. `Committees`: Organize leadership, scientific, and organizing committees, including Up/Down reordering of members within each group.
+  9. `Venue & Travel`: Map URL, hotel info, airport transit instructions.
+  10. `Sponsors & Partners`: Manage sponsor logos with Google Drive support.
+  11. `Past Conferences`: Manage archives with Google Drive links for schedules, proceedings, and photos.
+  12. `Submissions Management`: Assign reviewers, view evaluations, update status, and **Export All to CSV**.
+  13. `User & Reviewer Roles`: Appoint reviewers, toggle admin permissions, suspend/activate accounts.
+  14. `Email Templates`: Edit customizable transactional email templates.
+  15. `Email API Tester`: Live testing tool to verify Google Apps Script webhook integration.
 
 ---
 

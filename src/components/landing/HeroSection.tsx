@@ -180,32 +180,32 @@ export default function HeroSection({ onOpenSubmission }: HeroSectionProps) {
             </div>
           </div>
 
-          {/* Right Column: Visual Poster Card matching reference */}
-          <div style={{ position: 'relative' }}>
+          {/* Right Column: Visual Poster Card */}
+          <div style={{ position: 'relative', width: '100%' }}>
             <div style={{
               position: 'relative',
               backgroundColor: posterCardBg,
               borderRadius: '16px',
-              padding: '10px',
+              padding: '0',
               boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)',
               border: '2px solid rgba(255, 255, 255, 0.25)',
               overflow: 'hidden',
               cursor: 'pointer',
-              transition: 'transform 0.3s ease'
+              transition: 'transform 0.3s ease',
+              width: '100%'
             }}
             onClick={() => setLightboxOpen(true)}
             onMouseEnter={(e) => e.currentTarget.style.transform = 'scale(1.015)'}
             onMouseLeave={(e) => e.currentTarget.style.transform = 'scale(1)'}
             >
-              {/* Poster Container fitting full width */}
+              {/* Poster Container fitting full width without cropping */}
               <div style={{
                 position: 'relative',
                 width: '100%',
-                borderRadius: '12px',
                 overflow: 'hidden',
                 backgroundColor: posterInnerBg
               }}>
-                {/* Responsive Image fitting 100% width */}
+                {/* Responsive Image fitting 100% width and full height */}
                 <img
                   src={formattedPosterUrl}
                   alt="ESIT Conference Poster"
@@ -213,50 +213,45 @@ export default function HeroSection({ onOpenSubmission }: HeroSectionProps) {
                     width: '100%',
                     height: 'auto',
                     display: 'block',
-                    borderRadius: '12px',
-                    objectFit: 'cover',
-                    maxHeight: '620px'
+                    objectFit: 'contain'
                   }}
                   loading="eager"
                 />
+              </div>
 
-                {/* Lightbox Trigger Overlay on Bottom */}
+              {/* Clean Footer Bar below poster (keeps poster 100% unobstructed) */}
+              <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '12px',
+                padding: '12px 16px',
+                backgroundColor: '#092c2c',
+                color: '#ffffff',
+                borderTop: '1px solid rgba(255, 255, 255, 0.12)'
+              }}>
+                <div>
+                  <span style={{ fontSize: '0.7rem', fontWeight: 700, color: '#f59e0b', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block' }}>
+                    Official Announcement Poster
+                  </span>
+                  <h4 style={{ margin: '2px 0 0 0', color: '#ffffff', fontSize: '0.96rem', fontWeight: 700 }}>
+                    {hero.edition} Call for Papers
+                  </h4>
+                </div>
                 <div style={{
-                  position: 'absolute',
-                  inset: 0,
-                  background: 'linear-gradient(to top, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0.35) 40%, transparent 75%)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'flex-end',
-                  padding: '16px 20px',
-                  color: '#ffffff',
-                  pointerEvents: 'none'
+                  padding: '6px 12px',
+                  backgroundColor: 'rgba(255, 255, 255, 0.14)',
+                  borderRadius: '9999px',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  fontSize: '0.78rem',
+                  fontWeight: 600,
+                  color: '#fef3c7',
+                  flexShrink: 0
                 }}>
-                  <div style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between'
-                  }}>
-                    <div>
-                      <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#f59e0b', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                        Official Announcement Poster
-                      </span>
-                      <h4 style={{ margin: '2px 0 0 0', color: '#ffffff', fontSize: '1.05rem', fontWeight: 700 }}>
-                        {hero.edition} Call for Papers
-                      </h4>
-                    </div>
-                    <div style={{
-                      padding: '8px',
-                      backgroundColor: 'rgba(255, 255, 255, 0.25)',
-                      borderRadius: '50%',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      backdropFilter: 'blur(4px)'
-                    }}>
-                      <Maximize2 size={16} />
-                    </div>
-                  </div>
+                  <Maximize2 size={14} />
+                  <span>Enlarge</span>
                 </div>
               </div>
             </div>
@@ -324,7 +319,7 @@ export default function HeroSection({ onOpenSubmission }: HeroSectionProps) {
       <style jsx>{`
         @media (min-width: 900px) {
           .hero-grid {
-            grid-template-columns: 1.15fr 0.85fr !important;
+            grid-template-columns: 0.95fr 1.05fr !important;
           }
         }
       `}</style>
