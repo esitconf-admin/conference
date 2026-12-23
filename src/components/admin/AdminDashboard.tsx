@@ -2054,9 +2054,11 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
                   borderRadius: '12px',
                   border: '1px solid #e2e8f0',
                   padding: '20px',
-                  boxShadow: '0 2px 6px rgba(0,0,0,0.03)'
+                  boxShadow: '0 2px 6px rgba(0,0,0,0.03)',
+                  minWidth: 0,
+                  overflow: 'hidden'
                 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', gap: '8px', flexWrap: 'wrap' }}>
                     <h4 style={{ margin: 0, color: '#0f3d3e', fontSize: '1.05rem', fontWeight: 700 }}>
                       Recent Manuscript Submissions
                     </h4>
@@ -2071,7 +2073,8 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
                         cursor: 'pointer',
                         display: 'flex',
                         alignItems: 'center',
-                        gap: '4px'
+                        gap: '4px',
+                        flexShrink: 0
                       }}
                     >
                       <span>All Papers ({submissionsList.length})</span>
@@ -2085,7 +2088,7 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
                       No manuscripts submitted yet. When authors upload papers, they will appear here.
                     </div>
                   ) : (
-                    <div style={{ display: 'grid', gap: '10px' }}>
+                    <div style={{ display: 'grid', gap: '10px', minWidth: 0 }}>
                       {submissionsList.slice(0, 5).map(sub => (
                         <div
                           key={sub.id}
@@ -2097,19 +2100,24 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
                             display: 'flex',
                             justifyContent: 'space-between',
                             alignItems: 'center',
-                            gap: '10px'
+                            gap: '10px',
+                            minWidth: 0,
+                            flexWrap: 'wrap'
                           }}
                         >
-                          <div style={{ minWidth: 0, flex: 1 }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '3px' }}>
-                              <span style={{ fontSize: '0.74rem', fontWeight: 700, color: '#0f3d3e', backgroundColor: '#e2e8f0', padding: '1px 6px', borderRadius: '4px' }}>
+                          <div style={{ minWidth: 0, flex: '1 1 200px' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '3px', flexWrap: 'wrap' }}>
+                              <span style={{ fontSize: '0.74rem', fontWeight: 700, color: '#0f3d3e', backgroundColor: '#e2e8f0', padding: '1px 6px', borderRadius: '4px', flexShrink: 0 }}>
                                 {sub.id}
                               </span>
-                              <span style={{ fontSize: '0.74rem', color: '#64748b' }}>
+                              <span style={{ fontSize: '0.74rem', color: '#64748b', wordBreak: 'break-word' }}>
                                 {sub.authorName} ({sub.organization})
                               </span>
                             </div>
-                            <div style={{ fontSize: '0.86rem', fontWeight: 600, color: '#1e293b', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            <div
+                              title={sub.title}
+                              style={{ fontSize: '0.86rem', fontWeight: 600, color: '#1e293b', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
+                            >
                               {sub.title}
                             </div>
                           </div>
@@ -2130,7 +2138,8 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
                                 fontSize: '0.74rem',
                                 fontWeight: 600,
                                 textDecoration: 'none',
-                                border: '1px solid #a7f3d0'
+                                border: '1px solid #a7f3d0',
+                                whiteSpace: 'nowrap'
                               }}
                             >
                               <FileText size={12} style={{ marginRight: '3px' }} />
@@ -2143,7 +2152,8 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
                               borderRadius: '9999px',
                               backgroundColor: sub.status === 'accepted' ? '#ecfdf5' : sub.status === 'under_review' ? '#eff6ff' : '#f1f5f9',
                               color: sub.status === 'accepted' ? '#059669' : sub.status === 'under_review' ? '#2563eb' : '#475569',
-                              textTransform: 'capitalize'
+                              textTransform: 'capitalize',
+                              whiteSpace: 'nowrap'
                             }}>
                               {sub.status.replace('_', ' ')}
                             </span>
@@ -2155,7 +2165,7 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
                 </div>
 
                 {/* Right Column: Administrative Quick-Action Hub */}
-                <div style={{ display: 'grid', gap: '16px' }}>
+                <div style={{ display: 'grid', gap: '16px', minWidth: 0 }}>
                   
                   {/* Quick Shortcuts */}
                   <div style={{
