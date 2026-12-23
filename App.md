@@ -211,7 +211,7 @@ sequenceDiagram
   1. `Hero & Colors`: Title, dates, venue, background color picker, and live-editable Footer `"Organized By"` text.
   2. `Quick Menus`: Add, edit, reorder (Up/Down), and style the quick-access cards below the Hero banner.
   3. `Important Dates`: Add, edit (including optional note/subtitle), reorder (Up/Down, preserved exactly on the main site), or extend milestone deadlines.
-  4. `Deadline Controls`: Configure exact cutoff date, 24h time, timezone, and closed messages for Manuscript Submission, Peer Review, Camera-Ready, and Registration, with an admin-controlled **Activate Hard-Block After Deadline** toggle enforced in `SubmitManuscriptModal.tsx`, `ReviewerPortalModal.tsx`, and `MySubmissionsModal.tsx`.
+  4. `Deadline Controls`: Configure exact cutoff date, 24h time, timezone, and closed messages for Manuscript Submission, Peer Review, and Camera-Ready, with an admin-controlled **Activate Hard-Block After Deadline** toggle enforced in `SubmitManuscriptModal.tsx`, `ReviewerPortalModal.tsx`, and `MySubmissionsModal.tsx`.
   5. `News & Updates`: Publish news items with downloadable PDF attachments.
   6. `Keynotes`: Manage speakers, titles, bios, Google Drive photos, and presentation sequence (reorder via Up/Down buttons, position selector, or drag-and-drop cards).
   7. `Tracks & Guidelines`: Configure conference research tracks, dynamic topic lists (one per line with automatic blank-line sanitation), and IEEE author/reviewer submission guidelines with optional external links/labels. Supports track and guideline reordering (Up/Down) with live Firestore cloud persistence (`conference_content/main`) and immediate UI synchronization across landing page Call for Papers and the Manuscript Submission wizard.

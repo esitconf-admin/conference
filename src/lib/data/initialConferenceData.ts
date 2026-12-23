@@ -484,14 +484,6 @@ Prof. Dr. David T.W. Lin (National University of Tainan, Taiwan) – Low Grade W
       time: '23:59',
       timezoneOffset: '+07:00',
       closedMessage: 'The camera-ready paper submission deadline has passed.'
-    },
-    registration: {
-      enabled: false,
-      enforceBlock: false,
-      date: '',
-      time: '23:59',
-      timezoneOffset: '+07:00',
-      closedMessage: 'The registration deadline has passed.'
     }
   },
   contactInfo: {

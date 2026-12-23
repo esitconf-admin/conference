@@ -42,7 +42,6 @@ export interface DeadlineControlsConfig {
   submission: DeadlineRule;
   review: DeadlineRule;
   cameraReady: DeadlineRule;
-  registration: DeadlineRule;
 }
 
 export interface NewsItem {

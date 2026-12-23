@@ -422,8 +422,7 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
       setDeadlineControlsForm({
         submission: { ...DEFAULT_DEADLINE_CONTROLS.submission, ...content.deadlineControls.submission },
         review: { ...DEFAULT_DEADLINE_CONTROLS.review, ...content.deadlineControls.review },
-        cameraReady: { ...DEFAULT_DEADLINE_CONTROLS.cameraReady, ...content.deadlineControls.cameraReady },
-        registration: { ...DEFAULT_DEADLINE_CONTROLS.registration, ...content.deadlineControls.registration }
+        cameraReady: { ...DEFAULT_DEADLINE_CONTROLS.cameraReady, ...content.deadlineControls.cameraReady }
       });
     }
   }, [content]);
@@ -3567,12 +3566,7 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
                     {
                       key: 'cameraReady' as const,
                       title: 'Camera-Ready Paper Deadline',
-                      scope: 'Displayed in Author Submissions portal for final camera-ready status.'
-                    },
-                    {
-                      key: 'registration' as const,
-                      title: 'Early-Bird / Registration Deadline',
-                      scope: 'Tracks registration cutoff status and displays closed notice when blocked.'
+                      scope: 'Enforced in Author Submissions portal for uploading camera-ready PDFs.'
                     }
                   ]
                 ).map(({ key, title, scope }) => {

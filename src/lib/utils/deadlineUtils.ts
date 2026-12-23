@@ -21,10 +21,6 @@ export const DEFAULT_DEADLINE_CONTROLS: DeadlineControlsConfig = {
   cameraReady: {
     ...DEFAULT_DEADLINE_RULE,
     closedMessage: 'The camera-ready paper submission deadline has passed.'
-  },
-  registration: {
-    ...DEFAULT_DEADLINE_RULE,
-    closedMessage: 'The registration deadline has passed.'
   }
 };
 
