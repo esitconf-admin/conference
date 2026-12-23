@@ -64,6 +64,67 @@ If you did not request a password reset, please ignore this email or notify the 
     footerNote: 'ESIT Conference Security & Secretariat.'
   },
   {
+    id: 'tmpl_decision_accepted',
+    name: 'Decision: Paper Accepted',
+    templateKey: 'custom_message',
+    subject: '[{paper_id}] Acceptance Notification - ESIT Conference',
+    headerTitle: 'Manuscript Acceptance Notification',
+    bodyText: `Congratulations! Your manuscript has been ACCEPTED for presentation and publication at the ESIT International Conference.
+
+Paper ID: {paper_id}
+Paper Title: {paper_title}
+Track: {track}
+Decision: {status}
+
+Reviewer Feedback:
+{reviewer_comments}
+
+Next Steps:
+Please prepare and upload your Camera-Ready PDF through the "My Submissions" portal before the Camera-Ready deadline.`,
+    buttonLabel: 'Upload Camera-Ready PDF',
+    footerNote: 'ESIT Technical Program Committee.'
+  },
+  {
+    id: 'tmpl_decision_revision',
+    name: 'Decision: Revision Required',
+    templateKey: 'custom_message',
+    subject: '[{paper_id}] Revision Required - ESIT Conference',
+    headerTitle: 'Manuscript Revision Notice',
+    bodyText: `Thank you for submitting your manuscript to the ESIT International Conference. Following peer review, the Technical Committee requires revisions before a final decision can be made.
+
+Paper ID: {paper_id}
+Paper Title: {paper_title}
+Track: {track}
+Decision: {status}
+
+Reviewer Feedback:
+{reviewer_comments}
+
+Please address all reviewer comments carefully and submit your revised manuscript.`,
+    buttonLabel: 'View Submission Status',
+    footerNote: 'ESIT Technical Program Committee.'
+  },
+  {
+    id: 'tmpl_decision_rejected',
+    name: 'Decision: Paper Not Accepted',
+    templateKey: 'custom_message',
+    subject: '[{paper_id}] Review Decision Notification - ESIT Conference',
+    headerTitle: 'Manuscript Review Decision',
+    bodyText: `Thank you for submitting your manuscript to the ESIT International Conference. After careful double-blind peer review, we regret to inform you that your submission was not accepted for the conference program.
+
+Paper ID: {paper_id}
+Paper Title: {paper_title}
+Track: {track}
+Decision: {status}
+
+Reviewer Feedback:
+{reviewer_comments}
+
+We appreciate your interest in ESIT and encourage you to consider future editions.`,
+    buttonLabel: 'Visit Conference Portal',
+    footerNote: 'ESIT Technical Program Committee.'
+  },
+  {
     id: 'tmpl_custom',
     name: 'Individual / Custom Message to Delegate',
     templateKey: 'custom_message',

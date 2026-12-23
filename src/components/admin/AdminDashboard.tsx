@@ -61,7 +61,7 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
     updateContactInfo
   } = useConferenceData();
 
-  const [activeTab, setActiveTab] = useState<'overview' | 'hero' | 'quickMenus' | 'dates' | 'deadlines' | 'news' | 'keynotes' | 'tracks' | 'pricing' | 'bank' | 'committees' | 'venue' | 'sponsors' | 'previousConferences' | 'submissions' | 'users' | 'templates' | 'seo' | 'email'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'hero' | 'quickMenus' | 'dates' | 'deadlines' | 'news' | 'keynotes' | 'tracks' | 'pricing' | 'bank' | 'committees' | 'venue' | 'sponsors' | 'previousConferences' | 'submissions' | 'notifyAuthors' | 'users' | 'templates' | 'seo' | 'email'>('overview');
   const [tabsExpanded, setTabsExpanded] = useState<boolean>(false);
   const tabsContainerRef = useRef<HTMLDivElement>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -263,6 +263,16 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
   const [testEmailTo, setTestEmailTo] = useState('');
   const [testEmailSending, setTestEmailSending] = useState(false);
   const [testEmailStatus, setTestEmailStatus] = useState<string | null>(null);
+
+  // Notify Authors Panel state
+  const [notifyStatusFilter, setNotifyStatusFilter] = useState<'all' | ManuscriptSubmission['status']>('all');
+  const [notifySearch, setNotifySearch] = useState('');
+  const [selectedNotifySubIds, setSelectedNotifySubIds] = useState<string[]>([]);
+  const [notifyTemplateId, setNotifyTemplateId] = useState<string>(defaultEmailTemplates[3]?.id || defaultEmailTemplates[0].id);
+  const [notifyPreviewSubId, setNotifyPreviewSubId] = useState<string>('');
+  const [notifyEditingTemplate, setNotifyEditingTemplate] = useState<boolean>(false);
+  const [notifySending, setNotifySending] = useState<boolean>(false);
+  const [notifyProgressText, setNotifyProgressText] = useState<string | null>(null);
 
   // Reviewer Evaluations Inspection Modal
   const [viewingEvaluationsPaper, setViewingEvaluationsPaper] = useState<ManuscriptSubmission | null>(null);
@@ -1169,14 +1179,14 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
   };
 
   // Save Email Templates
-  const handleSaveEmailTemplates = async () => {
+  const handleSaveEmailTemplates = async (templatesToSave: EmailTemplateConfig[] = emailTemplates) => {
     if (typeof window !== 'undefined') {
-      localStorage.setItem(LOCAL_STORAGE_TEMPLATES_KEY, JSON.stringify(emailTemplates));
+      localStorage.setItem(LOCAL_STORAGE_TEMPLATES_KEY, JSON.stringify(templatesToSave));
     }
     if (isFirebaseConfigured && db) {
       try {
         await setDoc(doc(db, 'conference_content', 'email_templates'), {
-          templates: emailTemplates,
+          templates: templatesToSave,
           updatedAt: new Date().toISOString()
         });
       } catch (err) {
@@ -1305,6 +1315,147 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
     setTestEmailStatus(res.message || 'Email sent successfully.');
   };
 
+  // Notify Authors helpers
+  const STATUS_DISPLAY_LABELS: Record<ManuscriptSubmission['status'], string> = {
+    submitted: 'Submitted',
+    under_review: 'Under Review',
+    revision_requested: 'Revision Required',
+    accepted: 'Accepted',
+    rejected: 'Rejected'
+  };
+
+  const renderTemplateTextForSubmission = (rawText: string, sub?: ManuscriptSubmission) => {
+    const sampleSub: ManuscriptSubmission = sub || {
+      id: 'ESIT-2026-0001',
+      title: 'Sample Manuscript Title',
+      abstract: '',
+      track: 'Engineering & Technology',
+      authorUid: 'sample',
+      authorName: 'Dr. Sample Author',
+      authorEmail: 'author@example.com',
+      organization: 'Sample University',
+      status: 'accepted',
+      submittedAt: new Date().toISOString(),
+      evaluations: []
+    };
+
+    const commentsList = (sampleSub.evaluations || [])
+      .map((ev, i) => {
+        const text = (ev.commentsForAuthor || '').trim();
+        return text ? `Reviewer #${i + 1}: ${text}` : '';
+      })
+      .filter(Boolean);
+    const reviewerComments = commentsList.length > 0
+      ? commentsList.join('\n\n')
+      : 'No reviewer comments provided.';
+
+    const statusLabel = STATUS_DISPLAY_LABELS[sampleSub.status] || sampleSub.status;
+
+    return (rawText || '')
+      .replace(/\{name\}|\{author_name\}/gi, sampleSub.authorName || 'Author')
+      .replace(/\{paper_id\}|\{submission_id\}/gi, sampleSub.id || '')
+      .replace(/\{paper_title\}|\{title\}/gi, sampleSub.title || '')
+      .replace(/\{track\}/gi, sampleSub.track || '')
+      .replace(/\{status\}/gi, statusLabel)
+      .replace(/\{reviewer_comments\}/gi, reviewerComments);
+  };
+
+  const filteredNotifySubmissions = submissionsList.filter(sub => {
+    if (notifyStatusFilter !== 'all' && sub.status !== notifyStatusFilter) return false;
+    const q = notifySearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      sub.id.toLowerCase().includes(q) ||
+      sub.title.toLowerCase().includes(q) ||
+      sub.authorName.toLowerCase().includes(q) ||
+      sub.authorEmail.toLowerCase().includes(q)
+    );
+  });
+
+  const activeNotifyTemplate =
+    emailTemplates.find(t => t.id === notifyTemplateId) || emailTemplates[0];
+
+  const handleCreateDecisionTemplateFromNotify = async () => {
+    const newTpl: EmailTemplateConfig = {
+      id: `tmpl_custom_${Date.now()}`,
+      name: `Author Notice (${emailTemplates.length + 1})`,
+      templateKey: 'custom_message',
+      subject: '[{paper_id}] Notification Regarding Your Submission - ESIT Conference',
+      headerTitle: 'ESIT Conference Notification',
+      bodyText: `Your manuscript "{paper_title}" (ID: {paper_id}) has an update.\n\nCurrent Status: {status}\n\nReviewer Feedback:\n{reviewer_comments}\n\nBest regards,\nESIT Conference Secretariat`,
+      buttonLabel: 'Open Conference Portal',
+      footerNote: 'ESIT Conference Secretariat'
+    };
+    const updated = [...emailTemplates, newTpl];
+    setEmailTemplates(updated);
+    setNotifyTemplateId(newTpl.id);
+    setNotifyEditingTemplate(true);
+    await handleSaveEmailTemplates(updated);
+  };
+
+  const handleLoadDefaultDecisionTemplates = async () => {
+    const decisionDefaults = defaultEmailTemplates.filter(d => d.id.startsWith('tmpl_decision_'));
+    const existingIds = new Set(emailTemplates.map(t => t.id));
+    const toAdd = decisionDefaults.filter(d => !existingIds.has(d.id));
+    if (toAdd.length === 0) {
+      showSuccess('Default decision templates are already loaded.');
+      return;
+    }
+    const updated = [...emailTemplates, ...toAdd];
+    setEmailTemplates(updated);
+    setNotifyTemplateId(toAdd[0].id);
+    await handleSaveEmailTemplates(updated);
+    showSuccess(`Loaded ${toAdd.length} decision template(s) (Accepted, Revision, Rejected).`);
+  };
+
+  const handleSendBulkAuthorNotifications = async () => {
+    const targets = submissionsList.filter(s => selectedNotifySubIds.includes(s.id));
+    if (targets.length === 0) {
+      showError('Please select at least one author / submission to notify.');
+      return;
+    }
+    if (!activeNotifyTemplate) {
+      showError('Please select an email template.');
+      return;
+    }
+
+    setNotifySending(true);
+    let successCount = 0;
+    let failCount = 0;
+
+    for (let i = 0; i < targets.length; i++) {
+      const sub = targets[i];
+      setNotifyProgressText(`Sending ${i + 1} / ${targets.length} to ${sub.authorEmail}...`);
+
+      const renderedSubject = renderTemplateTextForSubmission(activeNotifyTemplate.subject, sub);
+      const renderedBody = renderTemplateTextForSubmission(activeNotifyTemplate.bodyText, sub);
+
+      const res = await sendConferenceEmail({
+        to: sub.authorEmail,
+        recipientName: sub.authorName,
+        subject: renderedSubject,
+        template: 'custom_message',
+        data: {
+          message: renderedBody
+        }
+      });
+
+      if (res.success) {
+        successCount++;
+      } else {
+        failCount++;
+      }
+    }
+
+    setNotifySending(false);
+    setNotifyProgressText(null);
+    if (failCount === 0) {
+      showSuccess(`Successfully dispatched ${successCount} personalized notification(s) via Gmail API!`);
+    } else {
+      showError(`Sent ${successCount} email(s), failed ${failCount}. Please check your Google Apps Script configuration.`);
+    }
+  };
+
   const filteredUsers = allUsers.filter(u => {
     const matchesSearch = 
       u.email.toLowerCase().includes(userSearch.toLowerCase()) ||
@@ -1343,6 +1494,7 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
     { id: 'sponsors' as const, label: 'Sponsors & Partners', icon: Award, badge: sponsorsList.length },
     { id: 'previousConferences' as const, label: 'Past Conferences', icon: History, badge: previousConferencesList.length },
     { id: 'submissions' as const, label: 'Submissions', icon: FileText, badge: submissionsList.length },
+    { id: 'notifyAuthors' as const, label: 'Notify Authors', icon: Send },
     { id: 'users' as const, label: 'User & Reviewer Roles', icon: UserCheck, badge: allUsers.length },
     { id: 'templates' as const, label: 'Email Templates', icon: LayoutTemplate },
     { id: 'email' as const, label: 'Email API Tester', icon: Mail }
@@ -1475,6 +1627,7 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
               </optgroup>
               <optgroup label="Submissions & Review">
                 <option value="submissions">Submissions ({submissionsList.length})</option>
+                <option value="notifyAuthors">Notify Authors (Bulk &amp; Individual)</option>
                 <option value="users">User & Reviewer Roles ({allUsers.length})</option>
               </optgroup>
               <optgroup label="Communications">
@@ -7884,6 +8037,352 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
             </div>
           )}
 
+          {/* TAB 6B: NOTIFY AUTHORS (BULK & INDIVIDUAL DECISION / CUSTOM EMAILS) */}
+          {activeTab === 'notifyAuthors' && (() => {
+            const selectedTargets = submissionsList.filter(s => selectedNotifySubIds.includes(s.id));
+            const previewTarget =
+              selectedTargets.find(s => s.id === notifyPreviewSubId) ||
+              selectedTargets[0] ||
+              filteredNotifySubmissions[0] ||
+              submissionsList[0];
+
+            const previewSubject = activeNotifyTemplate
+              ? renderTemplateTextForSubmission(activeNotifyTemplate.subject, previewTarget)
+              : '';
+            const previewBody = activeNotifyTemplate
+              ? renderTemplateTextForSubmission(activeNotifyTemplate.bodyText, previewTarget)
+              : '';
+
+            const hasDecisionDefaults = defaultEmailTemplates
+              .filter(d => d.id.startsWith('tmpl_decision_'))
+              .every(d => emailTemplates.some(t => t.id === d.id));
+
+            return (
+              <div style={{ display: 'grid', gap: '20px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+                  <div>
+                    <h4 style={{ margin: 0, color: '#0f3d3e', fontSize: '1.15rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <Send size={20} color="#0f3d3e" /> Notify Authors (Bulk &amp; Individual)
+                    </h4>
+                    <p style={{ margin: '4px 0 0 0', color: '#64748b', fontSize: '0.88rem' }}>
+                      Select one or multiple submissions, choose or create an email template, preview the personalized content, and dispatch via Gmail API.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={notifySending || selectedNotifySubIds.length === 0}
+                    onClick={handleSendBulkAuthorNotifications}
+                    className="btn btn-primary btn-sm"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      opacity: (notifySending || selectedNotifySubIds.length === 0) ? 0.55 : 1,
+                      cursor: (notifySending || selectedNotifySubIds.length === 0) ? 'not-allowed' : 'pointer'
+                    }}
+                  >
+                    <Send size={15} />
+                    <span>
+                      {notifySending
+                        ? (notifyProgressText || 'Sending...')
+                        : `Send to ${selectedNotifySubIds.length} Selected Author${selectedNotifySubIds.length === 1 ? '' : 's'}`}
+                    </span>
+                  </button>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.15fr', gap: '20px', alignItems: 'start' }}>
+                  {/* Left: Recipients Selection */}
+                  <div style={{ border: '1px solid #e2e8f0', borderRadius: '12px', backgroundColor: '#f8fafc', padding: '16px', display: 'grid', gap: '12px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                      <strong style={{ fontSize: '0.92rem', color: '#0f3d3e' }}>
+                        1. Select Recipients ({selectedNotifySubIds.length} selected)
+                      </strong>
+                      <div style={{ display: 'flex', gap: '6px' }}>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedNotifySubIds(filteredNotifySubmissions.map(s => s.id))}
+                          className="btn btn-outline-primary btn-sm"
+                          style={{ padding: '4px 10px', fontSize: '0.75rem' }}
+                        >
+                          Select All ({filteredNotifySubmissions.length})
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedNotifySubIds([])}
+                          className="btn btn-outline-primary btn-sm"
+                          style={{ padding: '4px 10px', fontSize: '0.75rem' }}
+                        >
+                          Clear
+                        </button>
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 140px', gap: '8px' }}>
+                      <input
+                        type="text"
+                        value={notifySearch}
+                        onChange={(e) => setNotifySearch(e.target.value)}
+                        placeholder="Search ID, title, author, email..."
+                        style={{ ...inputStyle, padding: '6px 10px', fontSize: '0.82rem' }}
+                      />
+                      <select
+                        value={notifyStatusFilter}
+                        onChange={(e) => setNotifyStatusFilter(e.target.value as any)}
+                        style={{ ...inputStyle, padding: '6px 8px', fontSize: '0.82rem' }}
+                      >
+                        <option value="all">All Statuses</option>
+                        <option value="accepted">Accepted</option>
+                        <option value="revision_requested">Revision Required</option>
+                        <option value="rejected">Rejected</option>
+                        <option value="under_review">Under Review</option>
+                        <option value="submitted">Submitted</option>
+                      </select>
+                    </div>
+
+                    <div style={{ maxHeight: '460px', overflowY: 'auto', display: 'grid', gap: '8px' }}>
+                      {filteredNotifySubmissions.length === 0 ? (
+                        <div style={{ padding: '24px', textAlign: 'center', color: '#64748b', fontSize: '0.85rem', backgroundColor: '#ffffff', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                          No submissions match the current filter.
+                        </div>
+                      ) : (
+                        filteredNotifySubmissions.map(sub => {
+                          const checked = selectedNotifySubIds.includes(sub.id);
+                          const statusColors: Record<ManuscriptSubmission['status'], { bg: string; color: string }> = {
+                            submitted: { bg: '#e0f2fe', color: '#0369a1' },
+                            under_review: { bg: '#fef3c7', color: '#b45309' },
+                            revision_requested: { bg: '#ffedd5', color: '#c2410c' },
+                            accepted: { bg: '#dcfce7', color: '#15803d' },
+                            rejected: { bg: '#fee2e2', color: '#b91c1c' }
+                          };
+                          const st = statusColors[sub.status] || { bg: '#f1f5f9', color: '#475569' };
+                          return (
+                            <label
+                              key={sub.id}
+                              style={{
+                                display: 'flex',
+                                alignItems: 'flex-start',
+                                gap: '10px',
+                                padding: '10px 12px',
+                                backgroundColor: checked ? '#f0fdfa' : '#ffffff',
+                                border: checked ? '1px solid #14b8a6' : '1px solid #e2e8f0',
+                                borderRadius: '8px',
+                                cursor: 'pointer'
+                              }}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={(e) => {
+                                  if (e.target.checked) {
+                                    setSelectedNotifySubIds(prev => [...prev, sub.id]);
+                                  } else {
+                                    setSelectedNotifySubIds(prev => prev.filter(id => id !== sub.id));
+                                  }
+                                }}
+                                style={{ marginTop: '3px', cursor: 'pointer' }}
+                              />
+                              <div style={{ flex: 1, minWidth: 0 }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                                  <span style={{ fontSize: '0.78rem', fontWeight: 800, color: '#0f3d3e' }}>{sub.id}</span>
+                                  <span style={{ fontSize: '0.7rem', fontWeight: 700, padding: '2px 8px', borderRadius: '9999px', backgroundColor: st.bg, color: st.color }}>
+                                    {STATUS_DISPLAY_LABELS[sub.status]}
+                                  </span>
+                                </div>
+                                <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#0f172a', marginTop: '2px' }}>
+                                  {sub.authorName} <span style={{ fontWeight: 400, color: '#64748b', fontSize: '0.78rem' }}>({sub.authorEmail})</span>
+                                </div>
+                                <div style={{ fontSize: '0.78rem', color: '#475569', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', marginTop: '2px' }}>
+                                  {sub.title}
+                                </div>
+                              </div>
+                            </label>
+                          );
+                        })
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Right: Template Selection, Editor & Live Personalized Preview */}
+                  <div style={{ display: 'grid', gap: '14px' }}>
+                    <div style={{ border: '1px solid #e2e8f0', borderRadius: '12px', backgroundColor: '#f8fafc', padding: '16px', display: 'grid', gap: '12px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                        <strong style={{ fontSize: '0.92rem', color: '#0f3d3e' }}>
+                          2. Choose or Create Email Template
+                        </strong>
+                        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                          {!hasDecisionDefaults && (
+                            <button
+                              type="button"
+                              onClick={handleLoadDefaultDecisionTemplates}
+                              className="btn btn-outline-primary btn-sm"
+                              style={{ padding: '4px 10px', fontSize: '0.75rem' }}
+                            >
+                              + Load Decision Defaults
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={handleCreateDecisionTemplateFromNotify}
+                            className="btn btn-outline-primary btn-sm"
+                            style={{ padding: '4px 10px', fontSize: '0.75rem' }}
+                          >
+                            <Plus size={13} /> New Template
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setNotifyEditingTemplate(v => !v)}
+                            className="btn btn-outline-primary btn-sm"
+                            style={{ padding: '4px 10px', fontSize: '0.75rem' }}
+                          >
+                            <Edit3 size={13} /> {notifyEditingTemplate ? 'Hide Editor' : 'Edit Template'}
+                          </button>
+                        </div>
+                      </div>
+
+                      <select
+                        value={activeNotifyTemplate?.id || ''}
+                        onChange={(e) => setNotifyTemplateId(e.target.value)}
+                        style={{ ...inputStyle, fontWeight: 600 }}
+                      >
+                        {emailTemplates.map(t => (
+                          <option key={t.id} value={t.id}>
+                            {t.name}
+                          </option>
+                        ))}
+                      </select>
+
+                      {notifyEditingTemplate && activeNotifyTemplate && (
+                        <div style={{ display: 'grid', gap: '10px', padding: '12px', backgroundColor: '#ffffff', borderRadius: '8px', border: '1px solid #cbd5e1' }}>
+                          <div>
+                            <label style={labelStyle}>Template Name</label>
+                            <input
+                              type="text"
+                              value={activeNotifyTemplate.name}
+                              onChange={(e) => {
+                                const updated = emailTemplates.map(t =>
+                                  t.id === activeNotifyTemplate.id ? { ...t, name: e.target.value } : t
+                                );
+                                setEmailTemplates(updated);
+                              }}
+                              style={inputStyle}
+                            />
+                          </div>
+                          <div>
+                            <label style={labelStyle}>Email Subject</label>
+                            <input
+                              type="text"
+                              value={activeNotifyTemplate.subject}
+                              onChange={(e) => {
+                                const updated = emailTemplates.map(t =>
+                                  t.id === activeNotifyTemplate.id ? { ...t, subject: e.target.value } : t
+                                );
+                                setEmailTemplates(updated);
+                              }}
+                              style={inputStyle}
+                            />
+                          </div>
+                          <div>
+                            <label style={labelStyle}>Email Body</label>
+                            <textarea
+                              rows={6}
+                              value={activeNotifyTemplate.bodyText}
+                              onChange={(e) => {
+                                const updated = emailTemplates.map(t =>
+                                  t.id === activeNotifyTemplate.id ? { ...t, bodyText: e.target.value } : t
+                                );
+                                setEmailTemplates(updated);
+                              }}
+                              style={{ ...inputStyle, fontFamily: 'inherit', lineHeight: '1.5' }}
+                            />
+                            <div style={{ fontSize: '0.73rem', color: '#64748b', marginTop: '4px', display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' }}>
+                              <span>Auto-variables:</span>
+                              {['{name}', '{paper_id}', '{paper_title}', '{track}', '{status}', '{reviewer_comments}'].map(tok => (
+                                <code
+                                  key={tok}
+                                  onClick={() => {
+                                    const updated = emailTemplates.map(t =>
+                                      t.id === activeNotifyTemplate.id ? { ...t, bodyText: `${t.bodyText}${t.bodyText.endsWith('\n') || t.bodyText === '' ? '' : ' '}${tok}` } : t
+                                    );
+                                    setEmailTemplates(updated);
+                                  }}
+                                  title="Click to append variable to body"
+                                  style={{ cursor: 'pointer', backgroundColor: '#f1f5f9', padding: '1px 6px', borderRadius: '4px', border: '1px solid #cbd5e1' }}
+                                >
+                                  {tok}
+                                </code>
+                              ))}
+                            </div>
+                          </div>
+                          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                            <button
+                              type="button"
+                              onClick={() => handleSaveEmailTemplates()}
+                              className="btn btn-primary btn-sm"
+                            >
+                              <Save size={14} /> Save Template Changes
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Live Personalized Preview */}
+                    <div style={{ border: '1px solid #cbd5e1', borderRadius: '12px', backgroundColor: '#ffffff', overflow: 'hidden' }}>
+                      <div style={{
+                        padding: '10px 16px',
+                        backgroundColor: '#f1f5f9',
+                        borderBottom: '1px solid #e2e8f0',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        flexWrap: 'wrap',
+                        gap: '8px'
+                      }}>
+                        <strong style={{ fontSize: '0.86rem', color: '#0f3d3e', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <Eye size={15} /> 3. Live Personalized Preview
+                        </strong>
+                        {selectedTargets.length > 0 && (
+                          <select
+                            value={previewTarget?.id || ''}
+                            onChange={(e) => setNotifyPreviewSubId(e.target.value)}
+                            style={{ fontSize: '0.76rem', padding: '3px 8px', borderRadius: '6px', border: '1px solid #cbd5e1', backgroundColor: '#ffffff' }}
+                          >
+                            {selectedTargets.map(s => (
+                              <option key={s.id} value={s.id}>
+                                Preview: {s.id} ({s.authorName})
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                      </div>
+
+                      <div style={{ padding: '14px 16px', borderBottom: '1px solid #f1f5f9', fontSize: '0.82rem', color: '#475569' }}>
+                        <div><strong>To:</strong> {previewTarget ? `${previewTarget.authorName} <${previewTarget.authorEmail}>` : 'Sample Author <author@example.com>'}</div>
+                        <div style={{ marginTop: '4px' }}><strong>Subject:</strong> <span style={{ color: '#0f172a', fontWeight: 700 }}>{previewSubject}</span></div>
+                      </div>
+
+                      <div style={{ padding: '16px', backgroundColor: '#f8fafc' }}>
+                        <div style={{ maxWidth: '540px', margin: '0 auto', backgroundColor: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '18px' }}>
+                          <div style={{ backgroundColor: '#0f3d3e', color: '#ffffff', padding: '14px', borderRadius: '6px', textAlign: 'center', marginBottom: '14px' }}>
+                            <div style={{ fontSize: '1rem', fontWeight: 700 }}>{previewSubject}</div>
+                          </div>
+                          <div style={{ fontSize: '0.85rem', color: '#334155', lineHeight: '1.6' }}>
+                            <p style={{ marginTop: 0 }}>Dear <strong>{previewTarget?.authorName || 'Sample Author'}</strong>,</p>
+                            <div style={{ whiteSpace: 'pre-line' }}>{previewBody}</div>
+                          </div>
+                          <hr style={{ border: 'none', borderTop: '1px solid #e2e8f0', margin: '16px 0 10px 0' }} />
+                          <div style={{ fontSize: '0.72rem', color: '#94a3b8', textAlign: 'center' }}>
+                            ESIT Conference Secretariat
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+
           {/* TAB 7: EMAIL TEMPLATES MANAGER */}
           {activeTab === 'templates' && (
             <div>
@@ -7901,7 +8400,7 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
                     <Plus size={15} />
                     <span>Create New Template</span>
                   </button>
-                  <button onClick={handleSaveEmailTemplates} className="btn btn-primary btn-sm">
+                  <button onClick={() => handleSaveEmailTemplates()} className="btn btn-primary btn-sm">
                     <Save size={16} /> Save All Templates
                   </button>
                 </div>

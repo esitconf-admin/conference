@@ -221,9 +221,10 @@ sequenceDiagram
   11. `Sponsors & Partners`: Manage sponsor logos with Google Drive support.
   12. `Past Conferences`: Manage archives with Google Drive links for schedules, proceedings, and photos.
   13. `Submissions Management`: Assign reviewers, view evaluations, update status, and **Export All to CSV**.
-  14. `User & Reviewer Roles`: Appoint reviewers, toggle admin permissions, suspend/activate accounts.
-  15. `Email Templates`: Edit customizable transactional email templates.
-  16. `Email API Tester`: Live testing tool to verify Google Apps Script webhook integration.
+  14. `Notify Authors`: Send bulk or individual personalized decision/custom emails to selected authors with template creation/editing, automatic `{name}` / `{paper_id}` / `{paper_title}` / `{track}` / `{status}` / `{reviewer_comments}` substitution, and live email preview.
+  15. `User & Reviewer Roles`: Appoint reviewers, toggle admin permissions, suspend/activate accounts.
+  16. `Email Templates`: Edit customizable transactional email templates.
+  17. `Email API Tester`: Live testing tool to verify Google Apps Script webhook integration.
 
 ---
 
