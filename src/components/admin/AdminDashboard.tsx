@@ -2120,6 +2120,11 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
                             >
                               {sub.title}
                             </div>
+                            {sub.submittedAt && (
+                              <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '2px' }}>
+                                Submitted: {new Date(sub.submittedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                              </div>
+                            )}
                           </div>
 
                           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
@@ -8229,7 +8234,14 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
                               />
                               <div style={{ flex: 1, minWidth: 0 }}>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                                  <span style={{ fontSize: '0.78rem', fontWeight: 800, color: '#0f3d3e' }}>{sub.id}</span>
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                                    <span style={{ fontSize: '0.78rem', fontWeight: 800, color: '#0f3d3e' }}>{sub.id}</span>
+                                    {sub.submittedAt && (
+                                      <span style={{ fontSize: '0.71rem', color: '#64748b' }}>
+                                        · {new Date(sub.submittedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                                      </span>
+                                    )}
+                                  </div>
                                   <span style={{ fontSize: '0.7rem', fontWeight: 700, padding: '2px 8px', borderRadius: '9999px', backgroundColor: st.bg, color: st.color }}>
                                     {STATUS_DISPLAY_LABELS[sub.status]}
                                   </span>
