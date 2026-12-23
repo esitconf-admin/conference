@@ -260,6 +260,8 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
   // User search & status filters
   const [userSearch, setUserSearch] = useState('');
   const [userStatusFilter, setUserStatusFilter] = useState<'all' | 'active' | 'suspended' | 'reviewer' | 'admin' | 'author'>('all');
+  const [userOrganizationFilter, setUserOrganizationFilter] = useState<string>('all');
+  const [userCountryFilter, setUserCountryFilter] = useState<string>('all');
 
   // Email test form in tester tab
   const [testEmailTo, setTestEmailTo] = useState('');
@@ -1588,14 +1590,26 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
     }
   };
 
+  const uniqueUserOrganizations = Array.from(
+    new Set(allUsers.map(u => (u.organization || '').trim()).filter(Boolean))
+  ).sort((a, b) => a.localeCompare(b));
+
+  const uniqueUserCountries = Array.from(
+    new Set(allUsers.map(u => (u.country || '').trim()).filter(Boolean))
+  ).sort((a, b) => a.localeCompare(b));
+
   const filteredUsers = allUsers.filter(u => {
+    const q = userSearch.toLowerCase();
     const matchesSearch = 
-      u.email.toLowerCase().includes(userSearch.toLowerCase()) ||
-      u.firstName.toLowerCase().includes(userSearch.toLowerCase()) ||
-      u.lastName.toLowerCase().includes(userSearch.toLowerCase()) ||
-      u.organization.toLowerCase().includes(userSearch.toLowerCase());
+      u.email.toLowerCase().includes(q) ||
+      u.firstName.toLowerCase().includes(q) ||
+      u.lastName.toLowerCase().includes(q) ||
+      (u.organization || '').toLowerCase().includes(q) ||
+      (u.country || '').toLowerCase().includes(q);
 
     if (!matchesSearch) return false;
+    if (userOrganizationFilter !== 'all' && (u.organization || '').trim() !== userOrganizationFilter) return false;
+    if (userCountryFilter !== 'all' && (u.country || '').trim() !== userCountryFilter) return false;
 
     if (userStatusFilter === 'all') return true;
     if (userStatusFilter === 'active') return (u.status || 'active') === 'active';
@@ -7952,10 +7966,50 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
                   ))}
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <select
+                    aria-label="Filter by organization"
+                    value={userOrganizationFilter}
+                    onChange={(e) => setUserOrganizationFilter(e.target.value)}
+                    style={{
+                      padding: '8px 12px',
+                      borderRadius: '8px',
+                      border: '1px solid #cbd5e1',
+                      fontSize: '0.85rem',
+                      backgroundColor: '#ffffff',
+                      color: '#1e293b',
+                      maxWidth: '220px'
+                    }}
+                  >
+                    <option value="all">All Organizations ({uniqueUserOrganizations.length})</option>
+                    {uniqueUserOrganizations.map(org => (
+                      <option key={org} value={org}>{org}</option>
+                    ))}
+                  </select>
+
+                  <select
+                    aria-label="Filter by country"
+                    value={userCountryFilter}
+                    onChange={(e) => setUserCountryFilter(e.target.value)}
+                    style={{
+                      padding: '8px 12px',
+                      borderRadius: '8px',
+                      border: '1px solid #cbd5e1',
+                      fontSize: '0.85rem',
+                      backgroundColor: '#ffffff',
+                      color: '#1e293b',
+                      maxWidth: '180px'
+                    }}
+                  >
+                    <option value="all">All Countries ({uniqueUserCountries.length})</option>
+                    {uniqueUserCountries.map(c => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </select>
+
                   <input
                     type="text"
-                    placeholder="Search by name, email, institution..."
+                    placeholder="Search by name, email, institution, country..."
                     value={userSearch}
                     onChange={(e) => setUserSearch(e.target.value)}
                     style={{
@@ -7966,9 +8020,14 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
                       width: '260px'
                     }}
                   />
-                  {(userSearch || userStatusFilter !== 'all') && (
+                  {(userSearch || userStatusFilter !== 'all' || userOrganizationFilter !== 'all' || userCountryFilter !== 'all') && (
                     <button
-                      onClick={() => { setUserSearch(''); setUserStatusFilter('all'); }}
+                      onClick={() => {
+                        setUserSearch('');
+                        setUserStatusFilter('all');
+                        setUserOrganizationFilter('all');
+                        setUserCountryFilter('all');
+                      }}
                       style={{
                         padding: '8px 12px',
                         borderRadius: '8px',
