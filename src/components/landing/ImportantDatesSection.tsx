@@ -3,11 +3,36 @@
 import React from 'react';
 import { Calendar, CheckCircle2, Clock } from 'lucide-react';
 import { useConferenceData } from '../../lib/context/ConferenceDataContext';
+import { getDeadlineStatus } from '../../lib/utils/deadlineUtils';
+import { ImportantDateItem } from '../../lib/types';
 import Image from 'next/image';
 
 export default function ImportantDatesSection() {
   const { content } = useConferenceData();
-  const { dates } = content;
+  const { dates, deadlineControls } = content;
+
+  const isMilestoneClosed = (item: ImportantDateItem): boolean => {
+    if (item.isPassed) return true;
+
+    const titleLower = (item.title || '').toLowerCase();
+    if (deadlineControls) {
+      if (/camera[- ]?ready/i.test(titleLower) && deadlineControls.cameraReady?.enabled && deadlineControls.cameraReady?.date) {
+        return getDeadlineStatus(deadlineControls.cameraReady).isPassed;
+      }
+      if (/(submission|full paper|manuscript)/i.test(titleLower) && deadlineControls.submission?.enabled && deadlineControls.submission?.date) {
+        return getDeadlineStatus(deadlineControls.submission).isPassed;
+      }
+    }
+
+    const effectiveDate = (item.isExtended && item.extendedDate ? item.extendedDate : item.originalDate || '').trim();
+    // Skip date ranges like "February 18-21, 2025" unless explicitly marked isPassed
+    if (!effectiveDate || /\d\s*[-–]\s*\d/.test(effectiveDate)) return false;
+
+    const parsed = new Date(effectiveDate);
+    if (Number.isNaN(parsed.getTime())) return false;
+    parsed.setHours(23, 59, 59, 999);
+    return Date.now() > parsed.getTime();
+  };
 
   return (
     <section id="dates" className="section section-alt">
@@ -94,7 +119,9 @@ export default function ImportantDatesSection() {
             </h2>
 
             <div style={{ display: 'grid', gap: '20px' }}>
-              {dates.map((item) => (
+              {dates.map((item) => {
+                const isClosed = isMilestoneClosed(item);
+                return (
                 <div
                   key={item.id}
                   style={{
@@ -102,18 +129,21 @@ export default function ImportantDatesSection() {
                     alignItems: 'flex-start',
                     gap: '14px',
                     padding: '16px 20px',
-                    backgroundColor: '#ffffff',
+                    backgroundColor: isClosed ? '#f8fafc' : '#ffffff',
                     borderRadius: '12px',
-                    border: '1px solid #e2e8f0',
+                    border: isClosed ? '1px solid #cbd5e1' : '1px solid #e2e8f0',
                     boxShadow: '0 2px 6px rgba(0,0,0,0.03)',
+                    opacity: isClosed ? 0.65 : 1,
                     transition: 'all 0.2s'
                   }}
                   onMouseEnter={(e) => {
-                    e.currentTarget.style.borderColor = 'var(--primary)';
-                    e.currentTarget.style.transform = 'translateX(4px)';
+                    if (!isClosed) {
+                      e.currentTarget.style.borderColor = 'var(--primary)';
+                      e.currentTarget.style.transform = 'translateX(4px)';
+                    }
                   }}
                   onMouseLeave={(e) => {
-                    e.currentTarget.style.borderColor = '#e2e8f0';
+                    e.currentTarget.style.borderColor = isClosed ? '#cbd5e1' : '#e2e8f0';
                     e.currentTarget.style.transform = 'translateX(0)';
                   }}
                 >
@@ -121,7 +151,11 @@ export default function ImportantDatesSection() {
                     marginTop: '2px',
                     flexShrink: 0
                   }}>
-                    <CheckCircle2 size={20} color="#f59e0b" strokeWidth={2.5} />
+                    {isClosed ? (
+                      <Clock size={20} color="#94a3b8" strokeWidth={2.2} />
+                    ) : (
+                      <CheckCircle2 size={20} color="#f59e0b" strokeWidth={2.5} />
+                    )}
                   </div>
 
                   <div style={{ flex: 1 }}>
@@ -135,12 +169,12 @@ export default function ImportantDatesSection() {
                       <span style={{
                         fontSize: '1.02rem',
                         fontWeight: 700,
-                        color: '#0f172a'
+                        color: isClosed ? '#475569' : '#0f172a'
                       }}>
                         {item.title}
                       </span>
 
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                         {item.isExtended && item.extendedDate ? (
                           <>
                             <span style={{
@@ -151,13 +185,13 @@ export default function ImportantDatesSection() {
                               {item.originalDate}
                             </span>
                             <span style={{
-                              backgroundColor: '#fef3c7',
-                              color: '#b45309',
+                              backgroundColor: isClosed ? '#f1f5f9' : '#fef3c7',
+                              color: isClosed ? '#64748b' : '#b45309',
                               padding: '4px 10px',
                               borderRadius: '6px',
                               fontWeight: 800,
                               fontSize: '0.92rem',
-                              boxShadow: '0 2px 4px rgba(245, 158, 11, 0.2)'
+                              boxShadow: isClosed ? 'none' : '0 2px 4px rgba(245, 158, 11, 0.2)'
                             }}>
                               {item.extendedDate}
                             </span>
@@ -165,13 +199,27 @@ export default function ImportantDatesSection() {
                         ) : (
                           <span style={{
                             backgroundColor: '#f1f5f9',
-                            color: '#0f3d3e',
+                            color: isClosed ? '#64748b' : '#0f3d3e',
                             padding: '4px 10px',
                             borderRadius: '6px',
                             fontWeight: 700,
                             fontSize: '0.92rem'
                           }}>
                             {item.originalDate}
+                          </span>
+                        )}
+
+                        {isClosed && (
+                          <span style={{
+                            backgroundColor: '#fee2e2',
+                            color: '#b91c1c',
+                            border: '1px solid #fecaca',
+                            padding: '3px 10px',
+                            borderRadius: '9999px',
+                            fontSize: '0.75rem',
+                            fontWeight: 700
+                          }}>
+                            Closed
                           </span>
                         )}
                       </div>
@@ -184,7 +232,8 @@ export default function ImportantDatesSection() {
                     )}
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
 
             <div style={{

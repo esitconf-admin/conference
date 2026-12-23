@@ -3697,7 +3697,7 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
                       border: '1px solid #e2e8f0',
                       backgroundColor: '#f8fafc',
                       display: 'grid',
-                      gridTemplateColumns: 'auto 2fr 1.5fr 1.5fr auto auto',
+                      gridTemplateColumns: 'auto 2fr 1.5fr 1.5fr auto auto auto',
                       gap: '12px',
                       alignItems: 'center'
                     }}
@@ -3796,6 +3796,20 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
                         onChange={(e) => {
                           const updated = [...datesList];
                           updated[idx].isExtended = e.target.checked;
+                          setDatesList(updated);
+                        }}
+                        style={{ marginTop: '6px', cursor: 'pointer' }}
+                      />
+                    </div>
+
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                      <label style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b' }}>Closed?</label>
+                      <input
+                        type="checkbox"
+                        checked={item.isPassed || false}
+                        onChange={(e) => {
+                          const updated = [...datesList];
+                          updated[idx].isPassed = e.target.checked;
                           setDatesList(updated);
                         }}
                         style={{ marginTop: '6px', cursor: 'pointer' }}
