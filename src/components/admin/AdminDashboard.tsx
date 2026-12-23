@@ -21,7 +21,7 @@ import {
 } from '../../lib/types';
 import { DEFAULT_DEADLINE_CONTROLS, getDeadlineStatus } from '../../lib/utils/deadlineUtils';
 import { sendConferenceEmail } from '../../lib/email/emailService';
-import { getAllSubmissions, updateSubmissionStatus } from '../../lib/submission/submissionService';
+import { getAllSubmissions, updateSubmissionStatus, withdrawSubmission } from '../../lib/submission/submissionService';
 import { assignReviewerToPaper, removeReviewerFromPaper } from '../../lib/review/reviewService';
 import { defaultEmailTemplates } from '../../lib/data/initialEmailTemplates';
 import { db, isFirebaseConfigured } from '../../lib/firebase/config';
@@ -274,6 +274,7 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
   const [notifyPreviewSubId, setNotifyPreviewSubId] = useState<string>('');
   const [notifySending, setNotifySending] = useState<boolean>(false);
   const [notifyProgressText, setNotifyProgressText] = useState<string | null>(null);
+  const [deletingSubId, setDeletingSubId] = useState<string | null>(null);
 
   // Reviewer Evaluations Inspection Modal
   const [viewingEvaluationsPaper, setViewingEvaluationsPaper] = useState<ManuscriptSubmission | null>(null);
@@ -1327,6 +1328,33 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
 
     setTestEmailSending(false);
     setTestEmailStatus(res.message || 'Email sent successfully.');
+  };
+
+  const handleAdminDeleteSubmission = async (sub: ManuscriptSubmission) => {
+    const confirmed = window.confirm(
+      `Are you sure you want to permanently delete submission ${sub.id}?\n\n` +
+      `Title: ${sub.title}\n` +
+      `Author: ${sub.authorName} (${sub.authorEmail})\n` +
+      `Current Status: ${sub.status}\n\n` +
+      `This will remove the record from Firestore and move its uploaded PDF(s) to Google Drive Trash.`
+    );
+    if (!confirmed) return;
+
+    setDeletingSubId(sub.id);
+    const res = await withdrawSubmission(sub.id, {
+      pdfUrl: sub.pdfUrl,
+      cameraReadyPdfUrl: sub.cameraReadyPdfUrl,
+      driveFileId: sub.driveFileId
+    });
+    setDeletingSubId(null);
+
+    if (res.success) {
+      setSubmissionsList(prev => prev.filter(item => item.id !== sub.id));
+      setSelectedNotifySubIds(prev => prev.filter(id => id !== sub.id));
+      showSuccess(`Submission ${sub.id} has been deleted and its PDF moved to Google Drive Trash.`);
+    } else {
+      showError(res.error || `Failed to delete submission ${sub.id}.`);
+    }
   };
 
   // Notify Authors helpers
@@ -7657,6 +7685,30 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
                                 >
                                   <Mail size={13} />
                                   <span>Email Author</span>
+                                </button>
+
+                                <button
+                                  type="button"
+                                  disabled={deletingSubId === sub.id}
+                                  onClick={() => handleAdminDeleteSubmission(sub)}
+                                  title="Delete Submission (Any Status) & Move PDF to Drive Trash"
+                                  style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '4px',
+                                    padding: '5px 10px',
+                                    backgroundColor: '#fef2f2',
+                                    color: '#dc2626',
+                                    border: '1px solid #fecaca',
+                                    borderRadius: '6px',
+                                    fontSize: '0.78rem',
+                                    fontWeight: 600,
+                                    cursor: deletingSubId === sub.id ? 'not-allowed' : 'pointer',
+                                    opacity: deletingSubId === sub.id ? 0.6 : 1
+                                  }}
+                                >
+                                  <Trash2 size={13} />
+                                  <span>{deletingSubId === sub.id ? 'Deleting...' : 'Delete'}</span>
                                 </button>
                               </div>
                             </td>
