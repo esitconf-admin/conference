@@ -8133,9 +8133,9 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
                   </button>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.15fr', gap: '20px', alignItems: 'start' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '20px', alignItems: 'start' }}>
                   {/* Left: Recipients Selection */}
-                  <div style={{ border: '1px solid #e2e8f0', borderRadius: '12px', backgroundColor: '#f8fafc', padding: '16px', display: 'grid', gap: '12px' }}>
+                  <div style={{ border: '1px solid #e2e8f0', borderRadius: '12px', backgroundColor: '#f8fafc', padding: '16px', display: 'grid', gap: '12px', minWidth: 0, overflow: 'hidden' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
                       <strong style={{ fontSize: '0.92rem', color: '#0f3d3e' }}>
                         1. Select Recipients ({selectedNotifySubIds.length} selected)
@@ -8182,7 +8182,7 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
                       </select>
                     </div>
 
-                    <div style={{ maxHeight: '460px', overflowY: 'auto', display: 'grid', gap: '8px' }}>
+                    <div style={{ maxHeight: '460px', overflowY: 'auto', overflowX: 'hidden', display: 'grid', gap: '8px', minWidth: 0 }}>
                       {filteredNotifySubmissions.length === 0 ? (
                         <div style={{ padding: '24px', textAlign: 'center', color: '#64748b', fontSize: '0.85rem', backgroundColor: '#ffffff', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
                           No submissions match the current filter.
@@ -8209,7 +8209,10 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
                                 backgroundColor: checked ? '#f0fdfa' : '#ffffff',
                                 border: checked ? '1px solid #14b8a6' : '1px solid #e2e8f0',
                                 borderRadius: '8px',
-                                cursor: 'pointer'
+                                cursor: 'pointer',
+                                minWidth: 0,
+                                maxWidth: '100%',
+                                overflow: 'hidden'
                               }}
                             >
                               <input
@@ -8231,10 +8234,13 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
                                     {STATUS_DISPLAY_LABELS[sub.status]}
                                   </span>
                                 </div>
-                                <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#0f172a', marginTop: '2px' }}>
+                                <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#0f172a', marginTop: '2px', wordBreak: 'break-word' }}>
                                   {sub.authorName} <span style={{ fontWeight: 400, color: '#64748b', fontSize: '0.78rem' }}>({sub.authorEmail})</span>
                                 </div>
-                                <div style={{ fontSize: '0.78rem', color: '#475569', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', marginTop: '2px' }}>
+                                <div
+                                  title={sub.title}
+                                  style={{ fontSize: '0.78rem', color: '#475569', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', marginTop: '2px' }}
+                                >
                                   {sub.title}
                                 </div>
                               </div>
@@ -8246,7 +8252,7 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
                   </div>
 
                   {/* Right: Template Selection, Editor & Live Personalized Preview */}
-                  <div style={{ display: 'grid', gap: '14px' }}>
+                  <div style={{ display: 'grid', gap: '14px', minWidth: 0 }}>
                     <div style={{ border: '1px solid #e2e8f0', borderRadius: '12px', backgroundColor: '#f8fafc', padding: '16px', display: 'grid', gap: '12px' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
                         <strong style={{ fontSize: '0.92rem', color: '#0f3d3e' }}>
