@@ -269,8 +269,9 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
   const [notifySearch, setNotifySearch] = useState('');
   const [selectedNotifySubIds, setSelectedNotifySubIds] = useState<string[]>([]);
   const [notifyTemplateId, setNotifyTemplateId] = useState<string>(defaultEmailTemplates[3]?.id || defaultEmailTemplates[0].id);
+  const [notifyDraftSubject, setNotifyDraftSubject] = useState<string>(defaultEmailTemplates[3]?.subject || defaultEmailTemplates[0].subject);
+  const [notifyDraftBody, setNotifyDraftBody] = useState<string>(defaultEmailTemplates[3]?.bodyText || defaultEmailTemplates[0].bodyText);
   const [notifyPreviewSubId, setNotifyPreviewSubId] = useState<string>('');
-  const [notifyEditingTemplate, setNotifyEditingTemplate] = useState<boolean>(false);
   const [notifySending, setNotifySending] = useState<boolean>(false);
   const [notifyProgressText, setNotifyProgressText] = useState<string | null>(null);
 
@@ -458,8 +459,14 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
           const snap = await getDoc(doc(db, 'conference_content', 'email_templates'));
           if (snap.exists()) {
             const data = snap.data();
-            if (data && data.templates) {
+            if (data && data.templates && data.templates.length > 0) {
               setEmailTemplates(data.templates);
+              const initial = data.templates.find((t: EmailTemplateConfig) => t.id === notifyTemplateId) || data.templates[0];
+              if (initial) {
+                setNotifyTemplateId(initial.id);
+                setNotifyDraftSubject(initial.subject);
+                setNotifyDraftBody(initial.bodyText);
+              }
             }
           }
         } catch (e) {
@@ -1216,15 +1223,22 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
   };
 
   // Delete Template Handler
-  const handleDeleteTemplate = (idx: number) => {
+  const handleDeleteTemplate = async (idx: number) => {
     if (emailTemplates.length <= 1) {
       alert('You must keep at least one template.');
       return;
     }
+    const deletedId = emailTemplates[idx]?.id;
     const templateName = emailTemplates[idx]?.name;
     const updated = emailTemplates.filter((_, i) => i !== idx);
     setEmailTemplates(updated);
     setSelectedTemplateIndex(Math.max(0, idx - 1));
+    if (deletedId === notifyTemplateId && updated[0]) {
+      setNotifyTemplateId(updated[0].id);
+      setNotifyDraftSubject(updated[0].subject);
+      setNotifyDraftBody(updated[0].bodyText);
+    }
+    await handleSaveEmailTemplates(updated);
     showSuccess(`Deleted template "${templateName}".`);
   };
 
@@ -1375,6 +1389,15 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
   const activeNotifyTemplate =
     emailTemplates.find(t => t.id === notifyTemplateId) || emailTemplates[0];
 
+  const handleSelectNotifyTemplate = (tplId: string) => {
+    setNotifyTemplateId(tplId);
+    const found = emailTemplates.find(t => t.id === tplId);
+    if (found) {
+      setNotifyDraftSubject(found.subject);
+      setNotifyDraftBody(found.bodyText);
+    }
+  };
+
   const handleCreateDecisionTemplateFromNotify = async () => {
     const newTpl: EmailTemplateConfig = {
       id: `tmpl_custom_${Date.now()}`,
@@ -1389,7 +1412,8 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
     const updated = [...emailTemplates, newTpl];
     setEmailTemplates(updated);
     setNotifyTemplateId(newTpl.id);
-    setNotifyEditingTemplate(true);
+    setNotifyDraftSubject(newTpl.subject);
+    setNotifyDraftBody(newTpl.bodyText);
     await handleSaveEmailTemplates(updated);
   };
 
@@ -1404,8 +1428,21 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
     const updated = [...emailTemplates, ...toAdd];
     setEmailTemplates(updated);
     setNotifyTemplateId(toAdd[0].id);
+    setNotifyDraftSubject(toAdd[0].subject);
+    setNotifyDraftBody(toAdd[0].bodyText);
     await handleSaveEmailTemplates(updated);
     showSuccess(`Loaded ${toAdd.length} decision template(s) (Accepted, Revision, Rejected).`);
+  };
+
+  const handleSaveDraftToSelectedTemplate = async () => {
+    if (!activeNotifyTemplate) return;
+    const updated = emailTemplates.map(t =>
+      t.id === activeNotifyTemplate.id
+        ? { ...t, subject: notifyDraftSubject, bodyText: notifyDraftBody }
+        : t
+    );
+    setEmailTemplates(updated);
+    await handleSaveEmailTemplates(updated);
   };
 
   const handleSendBulkAuthorNotifications = async () => {
@@ -1414,8 +1451,8 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
       showError('Please select at least one author / submission to notify.');
       return;
     }
-    if (!activeNotifyTemplate) {
-      showError('Please select an email template.');
+    if (!notifyDraftSubject.trim() || !notifyDraftBody.trim()) {
+      showError('Please enter both an email subject and body message.');
       return;
     }
 
@@ -1427,8 +1464,8 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
       const sub = targets[i];
       setNotifyProgressText(`Sending ${i + 1} / ${targets.length} to ${sub.authorEmail}...`);
 
-      const renderedSubject = renderTemplateTextForSubmission(activeNotifyTemplate.subject, sub);
-      const renderedBody = renderTemplateTextForSubmission(activeNotifyTemplate.bodyText, sub);
+      const renderedSubject = renderTemplateTextForSubmission(notifyDraftSubject, sub);
+      const renderedBody = renderTemplateTextForSubmission(notifyDraftBody, sub);
 
       const res = await sendConferenceEmail({
         to: sub.authorEmail,
@@ -8046,12 +8083,8 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
               filteredNotifySubmissions[0] ||
               submissionsList[0];
 
-            const previewSubject = activeNotifyTemplate
-              ? renderTemplateTextForSubmission(activeNotifyTemplate.subject, previewTarget)
-              : '';
-            const previewBody = activeNotifyTemplate
-              ? renderTemplateTextForSubmission(activeNotifyTemplate.bodyText, previewTarget)
-              : '';
+            const previewSubject = renderTemplateTextForSubmission(notifyDraftSubject, previewTarget);
+            const previewBody = renderTemplateTextForSubmission(notifyDraftBody, previewTarget);
 
             const hasDecisionDefaults = defaultEmailTemplates
               .filter(d => d.id.startsWith('tmpl_decision_'))
@@ -8228,20 +8261,39 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
                           >
                             <Plus size={13} /> New Template
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => setNotifyEditingTemplate(v => !v)}
-                            className="btn btn-outline-primary btn-sm"
-                            style={{ padding: '4px 10px', fontSize: '0.75rem' }}
-                          >
-                            <Edit3 size={13} /> {notifyEditingTemplate ? 'Hide Editor' : 'Edit Template'}
-                          </button>
+                          {emailTemplates.length > 1 && activeNotifyTemplate && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const idx = emailTemplates.findIndex(t => t.id === activeNotifyTemplate.id);
+                                if (idx !== -1) {
+                                  handleDeleteTemplate(idx);
+                                }
+                              }}
+                              title="Delete selected template"
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '4px',
+                                padding: '4px 10px',
+                                fontSize: '0.75rem',
+                                fontWeight: 600,
+                                borderRadius: '6px',
+                                border: '1px solid #fecaca',
+                                backgroundColor: '#fef2f2',
+                                color: '#dc2626',
+                                cursor: 'pointer'
+                              }}
+                            >
+                              <Trash2 size={13} /> Delete
+                            </button>
+                          )}
                         </div>
                       </div>
 
                       <select
                         value={activeNotifyTemplate?.id || ''}
-                        onChange={(e) => setNotifyTemplateId(e.target.value)}
+                        onChange={(e) => handleSelectNotifyTemplate(e.target.value)}
                         style={{ ...inputStyle, fontWeight: 600 }}
                       >
                         {emailTemplates.map(t => (
@@ -8251,8 +8303,9 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
                         ))}
                       </select>
 
-                      {notifyEditingTemplate && activeNotifyTemplate && (
-                        <div style={{ display: 'grid', gap: '10px', padding: '12px', backgroundColor: '#ffffff', borderRadius: '8px', border: '1px solid #cbd5e1' }}>
+                      {/* Always-visible Live Email Editor */}
+                      <div style={{ display: 'grid', gap: '10px', padding: '12px', backgroundColor: '#ffffff', borderRadius: '8px', border: '1px solid #cbd5e1' }}>
+                        {activeNotifyTemplate && (
                           <div>
                             <label style={labelStyle}>Template Name</label>
                             <input
@@ -8267,63 +8320,52 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
                               style={inputStyle}
                             />
                           </div>
-                          <div>
-                            <label style={labelStyle}>Email Subject</label>
-                            <input
-                              type="text"
-                              value={activeNotifyTemplate.subject}
-                              onChange={(e) => {
-                                const updated = emailTemplates.map(t =>
-                                  t.id === activeNotifyTemplate.id ? { ...t, subject: e.target.value } : t
-                                );
-                                setEmailTemplates(updated);
-                              }}
-                              style={inputStyle}
-                            />
-                          </div>
-                          <div>
-                            <label style={labelStyle}>Email Body</label>
-                            <textarea
-                              rows={6}
-                              value={activeNotifyTemplate.bodyText}
-                              onChange={(e) => {
-                                const updated = emailTemplates.map(t =>
-                                  t.id === activeNotifyTemplate.id ? { ...t, bodyText: e.target.value } : t
-                                );
-                                setEmailTemplates(updated);
-                              }}
-                              style={{ ...inputStyle, fontFamily: 'inherit', lineHeight: '1.5' }}
-                            />
-                            <div style={{ fontSize: '0.73rem', color: '#64748b', marginTop: '4px', display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' }}>
-                              <span>Auto-variables:</span>
-                              {['{name}', '{paper_id}', '{paper_title}', '{track}', '{status}', '{reviewer_comments}'].map(tok => (
-                                <code
-                                  key={tok}
-                                  onClick={() => {
-                                    const updated = emailTemplates.map(t =>
-                                      t.id === activeNotifyTemplate.id ? { ...t, bodyText: `${t.bodyText}${t.bodyText.endsWith('\n') || t.bodyText === '' ? '' : ' '}${tok}` } : t
-                                    );
-                                    setEmailTemplates(updated);
-                                  }}
-                                  title="Click to append variable to body"
-                                  style={{ cursor: 'pointer', backgroundColor: '#f1f5f9', padding: '1px 6px', borderRadius: '4px', border: '1px solid #cbd5e1' }}
-                                >
-                                  {tok}
-                                </code>
-                              ))}
-                            </div>
-                          </div>
-                          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                            <button
-                              type="button"
-                              onClick={() => handleSaveEmailTemplates()}
-                              className="btn btn-primary btn-sm"
-                            >
-                              <Save size={14} /> Save Template Changes
-                            </button>
+                        )}
+                        <div>
+                          <label style={labelStyle}>Email Subject (Live Edit)</label>
+                          <input
+                            type="text"
+                            value={notifyDraftSubject}
+                            onChange={(e) => setNotifyDraftSubject(e.target.value)}
+                            style={inputStyle}
+                          />
+                        </div>
+                        <div>
+                          <label style={labelStyle}>Email Body (Live Edit)</label>
+                          <textarea
+                            rows={6}
+                            value={notifyDraftBody}
+                            onChange={(e) => setNotifyDraftBody(e.target.value)}
+                            style={{ ...inputStyle, fontFamily: 'inherit', lineHeight: '1.5' }}
+                          />
+                          <div style={{ fontSize: '0.73rem', color: '#64748b', marginTop: '4px', display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' }}>
+                            <span>Auto-variables:</span>
+                            {['{name}', '{paper_id}', '{paper_title}', '{track}', '{status}', '{reviewer_comments}'].map(tok => (
+                              <code
+                                key={tok}
+                                onClick={() => setNotifyDraftBody(prev => `${prev}${prev.endsWith('\n') || prev === '' ? '' : ' '}${tok}`)}
+                                title="Click to append variable to body"
+                                style={{ cursor: 'pointer', backgroundColor: '#f1f5f9', padding: '1px 6px', borderRadius: '4px', border: '1px solid #cbd5e1' }}
+                              >
+                                {tok}
+                              </code>
+                            ))}
                           </div>
                         </div>
-                      )}
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                          <span style={{ fontSize: '0.73rem', color: '#64748b' }}>
+                            Edits update the preview live. Save if you want to keep them in the template.
+                          </span>
+                          <button
+                            type="button"
+                            onClick={handleSaveDraftToSelectedTemplate}
+                            className="btn btn-outline-primary btn-sm"
+                            style={{ padding: '4px 12px', fontSize: '0.76rem' }}
+                          >
+                            <Save size={13} /> Save to Template
+                          </button>
+                        </div>
+                      </div>
                     </div>
 
                     {/* Live Personalized Preview */}
