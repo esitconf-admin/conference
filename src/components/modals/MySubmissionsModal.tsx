@@ -61,7 +61,12 @@ export default function MySubmissionsModal({
   const handleWithdrawPaper = async (submissionId: string) => {
     setWithdrawingId(submissionId);
     try {
-      const result = await withdrawSubmission(submissionId);
+      const targetPaper = mySubmissions.find(p => p.id === submissionId);
+      const result = await withdrawSubmission(submissionId, targetPaper ? {
+        pdfUrl: targetPaper.pdfUrl,
+        cameraReadyPdfUrl: targetPaper.cameraReadyPdfUrl,
+        driveFileId: targetPaper.driveFileId
+      } : undefined);
       if (result.success) {
         setMySubmissions(prev => prev.filter(p => p.id !== submissionId));
         setConfirmWithdrawId(null);

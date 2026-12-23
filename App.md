@@ -333,6 +333,12 @@ service cloud.firestore {
       allow create: if isAuthenticated();
       allow update, delete: if false;
     }
+
+    // 6. Sequential Counters (e.g. submission_ESIT_2027)
+    match /counters/{counterId} {
+      allow read, create, update: if isAuthenticated();
+      allow delete: if isAdmin();
+    }
   }
 }
 ```

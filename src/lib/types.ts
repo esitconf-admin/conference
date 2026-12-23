@@ -261,6 +261,7 @@ export interface ManuscriptSubmission {
   coAuthors?: string;
   coAuthorsList?: CoAuthorInfo[];
   pdfUrl?: string;
+  driveFileId?: string;
   fileName?: string;
   cameraReadyPdfUrl?: string;
   cameraReadyFileName?: string;

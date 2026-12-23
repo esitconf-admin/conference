@@ -1340,7 +1340,7 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
 
   const renderTemplateTextForSubmission = (rawText: string, sub?: ManuscriptSubmission) => {
     const sampleSub: ManuscriptSubmission = sub || {
-      id: 'ESIT-2026-0001',
+      id: 'ESIT_001',
       title: 'Sample Manuscript Title',
       abstract: '',
       track: 'Engineering & Technology',

@@ -1,6 +1,6 @@
 import { ManuscriptSubmission, CoAuthorInfo } from '../types';
 import { db, isFirebaseConfigured } from '../firebase/config';
-import { collection, doc, getDocs, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
+import { collection, doc, getDocs, setDoc, updateDoc, deleteDoc, runTransaction } from 'firebase/firestore';
 import { sendConferenceEmail } from '../email/emailService';
 
 const LOCAL_STORAGE_SUBMISSIONS_KEY = 'esit_conference_manuscript_submissions';
@@ -19,6 +19,52 @@ export interface UploadManuscriptParams {
   authorOrganization: string;
 }
 
+const SUBMISSION_COUNTER_DOC = 'submission_ESIT';
+const SUBMISSION_ID_PREFIX = 'ESIT_';
+
+async function getNextSubmissionTrackingId(): Promise<string> {
+  if (isFirebaseConfigured && db) {
+    try {
+      const counterRef = doc(db, 'counters', SUBMISSION_COUNTER_DOC);
+      const nextNum = await runTransaction(db, async (transaction) => {
+        const snap = await transaction.get(counterRef);
+        const current = snap.exists() ? Number(snap.data()?.lastNumber || 0) : 0;
+        const next = (Number.isFinite(current) ? current : 0) + 1;
+        transaction.set(
+          counterRef,
+          { lastNumber: next, updatedAt: new Date().toISOString() },
+          { merge: true }
+        );
+        return next;
+      });
+      return `${SUBMISSION_ID_PREFIX}${String(nextNum).padStart(3, '0')}`;
+    } catch (err) {
+      console.warn('Firestore sequential counter warning, falling back to local sequence:', err);
+    }
+  }
+
+  // LocalStorage fallback sequence starting from 001
+  let maxLocal = 0;
+  if (typeof window !== 'undefined') {
+    try {
+      const stored = localStorage.getItem(LOCAL_STORAGE_SUBMISSIONS_KEY);
+      if (stored) {
+        const list: ManuscriptSubmission[] = JSON.parse(stored);
+        for (const item of list) {
+          const match = (item.id || '').match(/^ESIT_(\d+)$/);
+          if (match) {
+            const num = parseInt(match[1], 10);
+            if (num > maxLocal) maxLocal = num;
+          }
+        }
+      }
+    } catch {
+      // ignore parse errors
+    }
+  }
+  return `${SUBMISSION_ID_PREFIX}${String(maxLocal + 1).padStart(3, '0')}`;
+}
+
 /**
  * Uploads manuscript PDF file to Google Drive via Google Apps Script Web App
  * and logs the full structured submission record into Firebase Firestore.
@@ -28,9 +74,7 @@ export async function submitManuscript(
 ): Promise<{ success: boolean; submissionId?: string; driveUrl?: string; error?: string }> {
   try {
     const timestamp = new Date();
-    const year = timestamp.getFullYear();
-    const randomSuffix = Math.floor(1000 + Math.random() * 9000);
-    const submissionId = `ESIT-${year}-${randomSuffix}`;
+    const submissionId = await getNextSubmissionTrackingId();
 
     const webhookUrl = 
       process.env.GOOGLE_APPS_SCRIPT_EMAIL_URL || 
@@ -102,6 +146,7 @@ export async function submitManuscript(
       organization: params.authorOrganization,
       fileName: params.file.name,
       pdfUrl: driveUrl,
+      ...(driveFileId ? { driveFileId } : {}),
       status: 'submitted',
       submittedAt: timestamp.toISOString(),
       assignedReviewers: []
@@ -230,8 +275,27 @@ export async function updateSubmissionStatus(
  * Withdraws / Deletes a manuscript submission from Firestore and LocalStorage
  * Only permitted when submission is not under active review or accepted.
  */
-export async function withdrawSubmission(submissionId: string): Promise<{ success: boolean; error?: string }> {
+export async function withdrawSubmission(
+  submissionId: string,
+  driveInfo?: { pdfUrl?: string; cameraReadyPdfUrl?: string; driveFileId?: string }
+): Promise<{ success: boolean; error?: string }> {
   try {
+    // 0. Move manuscript PDF(s) to Google Drive Trash via API -> Google Apps Script
+    try {
+      await fetch('/api/submit-manuscript', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          submissionId,
+          driveFileId: driveInfo?.driveFileId || '',
+          pdfUrl: driveInfo?.pdfUrl || '',
+          cameraReadyPdfUrl: driveInfo?.cameraReadyPdfUrl || ''
+        })
+      });
+    } catch (driveErr) {
+      console.warn('Google Drive trash warning (continuing Firestore removal):', driveErr);
+    }
+
     // 1. Delete from Firestore
     if (isFirebaseConfigured && db) {
       try {

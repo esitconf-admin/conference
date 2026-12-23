@@ -204,6 +204,71 @@ function doPost(e) {
     }
 
     // =========================================================================
+    // ACTION 1B: Move Withdrawn Manuscript(s) to Google Drive Trash
+    // =========================================================================
+    if (body.action === "trash_manuscript") {
+      const { submissionId = "", fileId = "", pdfUrl = "", cameraReadyPdfUrl = "" } = body;
+      const trashedIds = [];
+
+      const extractDriveId = (urlOrId) => {
+        if (!urlOrId) return "";
+        const str = String(urlOrId).trim();
+        const matchD = str.match(/\/d\/([a-zA-Z0-9_-]+)/);
+        if (matchD && matchD[1]) return matchD[1];
+        const matchId = str.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+        if (matchId && matchId[1]) return matchId[1];
+        if (/^[a-zA-Z0-9_-]{15,}$/.test(str)) return str;
+        return "";
+      };
+
+      const candidateIds = [
+        extractDriveId(fileId),
+        extractDriveId(pdfUrl),
+        extractDriveId(cameraReadyPdfUrl)
+      ].filter(Boolean);
+
+      for (let i = 0; i < candidateIds.length; i++) {
+        const id = candidateIds[i];
+        try {
+          const f = DriveApp.getFileById(id);
+          f.setTrashed(true);
+          trashedIds.push(id);
+        } catch (trashErr) {
+          // File may already be deleted or inaccessible
+        }
+      }
+
+      // Fallback: if no explicit fileId was resolved, scan target folder for [submissionId] prefix
+      if (trashedIds.length === 0 && submissionId) {
+        try {
+          const folder = (TARGET_FOLDER_ID && TARGET_FOLDER_ID.trim() !== "")
+            ? DriveApp.getFolderById(TARGET_FOLDER_ID.trim())
+            : getOrCreateFolder(FOLDER_NAME);
+          const files = folder.getFiles();
+          const prefix = "[" + submissionId + "]";
+          const crPrefix = "[" + submissionId + "-CAMERA-READY]";
+          while (files.hasNext()) {
+            const f = files.next();
+            const name = f.getName() || "";
+            if (name.indexOf(prefix) === 0 || name.indexOf(crPrefix) === 0) {
+              f.setTrashed(true);
+              trashedIds.push(f.getId());
+            }
+          }
+        } catch (scanErr) {
+          // Folder scan fallback skipped
+        }
+      }
+
+      return ContentService.createTextOutput(JSON.stringify({
+        status: "ok",
+        message: "Processed Google Drive trash request",
+        trashedCount: trashedIds.length,
+        trashedIds: trashedIds
+      })).setMimeType(ContentService.MimeType.JSON);
+    }
+
+    // =========================================================================
     // ACTION 2: General Transactional Email Dispatcher
     // =========================================================================
     const { to, recipientName = "Valued Participant", subject = "ESIT Conference Notice", template, data } = body;
