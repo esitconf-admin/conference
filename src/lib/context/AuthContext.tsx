@@ -13,6 +13,7 @@ import {
 } from 'firebase/auth';
 import { doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs } from 'firebase/firestore';
 import { sendConferenceEmail } from '../email/emailService';
+import { logActivity } from '../audit/auditService';
 
 interface AuthContextType {
   currentUser: UserProfile | null;
@@ -154,6 +155,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           if (typeof window !== 'undefined') {
             localStorage.setItem(LOCAL_STORAGE_CURRENT_KEY, JSON.stringify(profile));
           }
+          logActivity({
+            action: 'user_login',
+            category: 'auth',
+            actorUid: profile.uid,
+            actorEmail: profile.email,
+            actorName: `${profile.firstName} ${profile.lastName}`.trim(),
+            summary: `User signed in (${profile.roles.join(', ')})`
+          });
           return { success: true };
         } else {
           // Auto-create user profile in Firestore if created directly in Auth console
@@ -260,6 +269,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       localStorage.setItem(LOCAL_STORAGE_USERS_KEY, JSON.stringify(updatedUsers));
       localStorage.setItem(LOCAL_STORAGE_CURRENT_KEY, JSON.stringify(newProfile));
     }
+
+    logActivity({
+      action: 'user_registered',
+      category: 'auth',
+      actorUid: newProfile.uid,
+      actorEmail: newProfile.email,
+      actorName: `${newProfile.firstName} ${newProfile.lastName}`.trim(),
+      summary: `New account registered (${newProfile.organization})`,
+      metadata: { organization: newProfile.organization, country: newProfile.country }
+    });
 
     return { success: true };
   };
@@ -455,6 +474,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     }
 
+    const roleTarget = updated.find(u => u.uid === uid);
+    logActivity({
+      action: 'user_role_updated',
+      category: 'user_admin',
+      targetId: uid,
+      summary: `${makeReviewer ? 'Appointed' : 'Revoked'} reviewer role for ${roleTarget?.email || uid}`,
+      metadata: { makeReviewer }
+    });
+
     return true;
   };
 
@@ -494,10 +522,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     }
 
+    const targetUser = allUsers.find(u => u.uid === uid);
+    logActivity({
+      action: 'user_status_updated',
+      category: 'user_admin',
+      targetId: uid,
+      summary: `Set user account ${targetUser?.email || uid} status to "${status}"`,
+      metadata: { status }
+    });
+
     return true;
   };
 
   const deleteUser = async (uid: string): Promise<boolean> => {
+    const targetUser = allUsers.find(u => u.uid === uid);
     const updated = allUsers.filter(u => u.uid !== uid);
     setAllUsers(updated);
     if (typeof window !== 'undefined') {
@@ -515,6 +553,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         console.error('Failed to delete user in Firestore:', e);
       }
     }
+
+    logActivity({
+      action: 'user_deleted',
+      category: 'user_admin',
+      targetId: uid,
+      summary: `Permanently deleted user account ${targetUser?.email || uid}`
+    });
 
     return true;
   };

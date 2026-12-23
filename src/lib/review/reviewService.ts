@@ -3,6 +3,7 @@ import { db, isFirebaseConfigured } from '../firebase/config';
 import { doc, getDoc, updateDoc, setDoc } from 'firebase/firestore';
 import { getAllSubmissions } from '../submission/submissionService';
 import { sendConferenceEmail } from '../email/emailService';
+import { logActivity } from '../audit/auditService';
 
 const LOCAL_STORAGE_SUBMISSIONS_KEY = 'esit_conference_manuscript_submissions';
 
@@ -111,6 +112,17 @@ export async function submitPaperEvaluation(
       }
     }
 
+    logActivity({
+      action: 'review_submitted',
+      category: 'review',
+      targetId: submissionId,
+      actorUid: evaluation.reviewerUid,
+      actorEmail: evaluation.reviewerEmail,
+      actorName: evaluation.reviewerName,
+      summary: `Submitted review for ${submissionId} (Score: ${evaluation.overallScore}/5, ${evaluation.recommendation})`,
+      metadata: { overallScore: evaluation.overallScore, recommendation: evaluation.recommendation }
+    });
+
     return { success: true };
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Failed to submit review evaluation';
@@ -195,6 +207,14 @@ export async function assignReviewerToPaper(
       }).catch(err => console.warn('Author under-review email failed:', err));
     }
 
+    logActivity({
+      action: 'reviewer_assigned',
+      category: 'review',
+      targetId: submissionId,
+      summary: `Assigned reviewer ${reviewerIdentifier} to ${submissionId}`,
+      metadata: { reviewerIdentifier }
+    });
+
     return true;
   } catch (e) {
     console.error('Failed to assign reviewer:', e);
@@ -238,6 +258,14 @@ export async function removeReviewerFromPaper(
         localStorage.setItem(LOCAL_STORAGE_SUBMISSIONS_KEY, JSON.stringify(updatedList));
       }
     }
+
+    logActivity({
+      action: 'reviewer_removed',
+      category: 'review',
+      targetId: submissionId,
+      summary: `Removed reviewer ${reviewerIdentifier} from ${submissionId}`,
+      metadata: { reviewerIdentifier }
+    });
 
     return true;
   } catch (e) {

@@ -2,6 +2,7 @@ import { ManuscriptSubmission, CoAuthorInfo } from '../types';
 import { db, isFirebaseConfigured } from '../firebase/config';
 import { collection, doc, getDocs, setDoc, updateDoc, deleteDoc, runTransaction } from 'firebase/firestore';
 import { sendConferenceEmail } from '../email/emailService';
+import { logActivity } from '../audit/auditService';
 
 const LOCAL_STORAGE_SUBMISSIONS_KEY = 'esit_conference_manuscript_submissions';
 const DEFAULT_DRIVE_FOLDER_URL = 'https://drive.google.com/drive/folders/1A7BPBWVm812p34MAwF06r5G-g-YRP9Od';
@@ -195,6 +196,17 @@ export async function submitManuscript(
       }
     }
 
+    logActivity({
+      action: 'manuscript_submitted',
+      category: 'submission',
+      targetId: submissionId,
+      actorUid: params.authorUid,
+      actorEmail: params.authorEmail,
+      actorName: params.authorName,
+      summary: `Submitted manuscript "${params.title.trim()}" (${params.track})`,
+      metadata: { track: params.track, fileName: params.file.name }
+    });
+
     return {
       success: true,
       submissionId,
@@ -268,6 +280,16 @@ export async function updateSubmissionStatus(
     }
   }
 
+    if (updates.status) {
+      logActivity({
+        action: 'submission_status_updated',
+        category: 'submission',
+        targetId: submissionId,
+        summary: `Updated submission ${submissionId} status to "${updates.status}"`,
+        metadata: { status: updates.status }
+      });
+    }
+
   return true;
 }
 
@@ -318,6 +340,13 @@ export async function withdrawSubmission(
         console.warn('LocalStorage deletion warning:', lsErr);
       }
     }
+
+    logActivity({
+      action: 'submission_deleted',
+      category: 'submission',
+      targetId: submissionId,
+      summary: `Deleted/withdrew submission ${submissionId} and moved PDF(s) to Drive Trash`
+    });
 
     return { success: true };
   } catch (err: unknown) {
@@ -391,6 +420,17 @@ export async function submitCameraReadyManuscript(params: {
         console.warn('LocalStorage camera-ready update failed:', e);
       }
     }
+
+    logActivity({
+      action: 'camera_ready_uploaded',
+      category: 'submission',
+      targetId: submission.id,
+      actorUid: submission.authorUid,
+      actorEmail: submission.authorEmail,
+      actorName: submission.authorName,
+      summary: `Uploaded Camera-Ready PDF "${file.name}" for ${submission.id}`,
+      metadata: { fileName: file.name }
+    });
 
     return {
       success: true,

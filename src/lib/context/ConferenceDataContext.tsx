@@ -5,6 +5,7 @@ import { ConferenceContent, ImportantDateItem, NewsItem, CommitteeGroup, Keynote
 import { initialConferenceData } from '../data/initialConferenceData';
 import { db, isFirebaseConfigured } from '../firebase/config';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { logActivity } from '../audit/auditService';
 
 interface ConferenceDataContextType {
   content: ConferenceContent;
@@ -124,6 +125,12 @@ export function ConferenceDataProvider({ children }: { children: React.ReactNode
       try {
         const sanitized = JSON.parse(JSON.stringify(updatedContent!));
         await setDoc(doc(db, 'conference_content', 'main'), sanitized, { merge: true });
+        logActivity({
+          action: 'cms_updated',
+          category: 'cms',
+          targetId: 'conference_content/main',
+          summary: 'Updated conference CMS content (conference_content/main)'
+        });
         return true;
       } catch (err: unknown) {
         console.error('Error writing to Firestore:', err);

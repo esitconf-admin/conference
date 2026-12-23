@@ -101,6 +101,8 @@ conference/
     │       ├── ReviewerPortalModal.tsx     # Double-blind peer evaluation workspace
     │       └── SubmitManuscriptModal.tsx   # Multi-step manuscript submission wizard
     └── lib/
+        ├── audit/
+        │   └── auditService.ts             # System activity & immutable audit log service
         ├── context/
         │   ├── AuthContext.tsx             # Authentication provider, roles, OTP resets
         │   └── ConferenceDataContext.tsx   # Real-time conference CMS state manager
@@ -225,6 +227,7 @@ sequenceDiagram
   15. `User & Reviewer Roles`: Appoint reviewers, toggle admin permissions, suspend/activate accounts.
   16. `Email Templates`: Edit customizable transactional email templates.
   17. `Email API Tester`: Live testing tool to verify Google Apps Script webhook integration.
+  18. `Activity Logs`: Admin audit log dashboard displaying immutable system events (`audit_logs`) across auth, submissions, peer reviews, CMS edits, emails, and user administration, with category filters, search, and CSV export.
 
 ---
 

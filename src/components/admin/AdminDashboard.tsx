@@ -17,12 +17,14 @@ import {
   ImportantDateItem, NewsItem, KeynoteSpeaker, UserProfile,
   EmailTemplateConfig, ConferenceSEOMetadata, ManuscriptSubmission, ReviewEvaluation, GuidelineItem,
   PricingTier, BankPaymentInfo, CommitteeGroup, VenueInfo, SponsorItem, PreviousConferenceItem,
-  QuickInfoCardItem, QuickInfoIconKey, DeadlineControlsConfig, DeadlineRule
+  QuickInfoCardItem, QuickInfoIconKey, DeadlineControlsConfig, DeadlineRule,
+  AuditLogEntry, AuditLogCategory
 } from '../../lib/types';
 import { DEFAULT_DEADLINE_CONTROLS, getDeadlineStatus } from '../../lib/utils/deadlineUtils';
 import { sendConferenceEmail } from '../../lib/email/emailService';
 import { getAllSubmissions, updateSubmissionStatus, withdrawSubmission } from '../../lib/submission/submissionService';
 import { assignReviewerToPaper, removeReviewerFromPaper } from '../../lib/review/reviewService';
+import { getAuditLogs, logActivity } from '../../lib/audit/auditService';
 import { defaultEmailTemplates } from '../../lib/data/initialEmailTemplates';
 import { db, isFirebaseConfigured } from '../../lib/firebase/config';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
@@ -61,7 +63,7 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
     updateContactInfo
   } = useConferenceData();
 
-  const [activeTab, setActiveTab] = useState<'overview' | 'hero' | 'quickMenus' | 'dates' | 'deadlines' | 'news' | 'keynotes' | 'tracks' | 'pricing' | 'bank' | 'committees' | 'venue' | 'sponsors' | 'previousConferences' | 'submissions' | 'notifyAuthors' | 'users' | 'templates' | 'seo' | 'email'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'hero' | 'quickMenus' | 'dates' | 'deadlines' | 'news' | 'keynotes' | 'tracks' | 'pricing' | 'bank' | 'committees' | 'venue' | 'sponsors' | 'previousConferences' | 'submissions' | 'notifyAuthors' | 'users' | 'templates' | 'email' | 'auditLogs' | 'seo'>('overview');
   const [tabsExpanded, setTabsExpanded] = useState<boolean>(false);
   const tabsContainerRef = useRef<HTMLDivElement>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -276,6 +278,12 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
   const [notifyProgressText, setNotifyProgressText] = useState<string | null>(null);
   const [deletingSubId, setDeletingSubId] = useState<string | null>(null);
 
+  // Activity / Audit Logs Dashboard state
+  const [auditLogsList, setAuditLogsList] = useState<AuditLogEntry[]>([]);
+  const [auditLogsLoading, setAuditLogsLoading] = useState<boolean>(false);
+  const [auditCategoryFilter, setAuditCategoryFilter] = useState<'all' | AuditLogCategory>('all');
+  const [auditSearch, setAuditSearch] = useState<string>('');
+
   // Reviewer Evaluations Inspection Modal
   const [viewingEvaluationsPaper, setViewingEvaluationsPaper] = useState<ManuscriptSubmission | null>(null);
 
@@ -287,6 +295,41 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
     const list = await getAllSubmissions();
     setSubmissionsList(list);
     setLoadingSubmissions(false);
+  };
+
+  const loadAuditLogs = async () => {
+    setAuditLogsLoading(true);
+    const logs = await getAuditLogs(300);
+    setAuditLogsList(logs);
+    setAuditLogsLoading(false);
+  };
+
+  const handleExportAuditLogsCSV = () => {
+    if (auditLogsList.length === 0) {
+      alert('No activity logs to export.');
+      return;
+    }
+    const headers = ['Timestamp', 'Category', 'Action', 'Actor Name', 'Actor Email', 'Target ID', 'Summary'];
+    const esc = (v: string | undefined) => `"${String(v || '').replace(/"/g, '""')}"`;
+    const rows = auditLogsList.map(log => [
+      esc(log.createdAt),
+      esc(log.category),
+      esc(log.action),
+      esc(log.actorName),
+      esc(log.actorEmail),
+      esc(log.targetId),
+      esc(log.summary)
+    ].join(','));
+    const csv = '\uFEFF' + [headers.map(h => `"${h}"`).join(','), ...rows].join('\r\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `ESIT_Activity_Logs_${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
   };
 
   // Export all submissions to CSV for conference management
@@ -485,6 +528,9 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
       }
       if (activeTab === 'users' || activeTab === 'overview') {
         fetchAllUsers();
+      }
+      if (activeTab === 'auditLogs' || activeTab === 'overview') {
+        loadAuditLogs();
       }
     }
   }, [isOpen, isAdmin, activeTab, fetchAllUsers]);
@@ -1201,6 +1247,12 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
         console.error('Error saving email templates to Firestore:', err);
       }
     }
+    logActivity({
+      action: 'email_templates_saved',
+      category: 'email',
+      targetId: 'conference_content/email_templates',
+      summary: `Saved ${templatesToSave.length} email template(s)`
+    });
     showSuccess('Email templates saved successfully!');
   };
 
@@ -1306,6 +1358,13 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
 
     setIndividualSending(false);
     setEmailingUser(null);
+    logActivity({
+      action: 'author_notified',
+      category: 'email',
+      targetId: emailingUser.uid,
+      summary: `Sent individual email "${individualSubject}" to ${emailingUser.email}`,
+      metadata: { to: emailingUser.email }
+    });
     showSuccess(`Direct email successfully dispatched to ${emailingUser.email}!`);
   };
 
@@ -1514,6 +1573,14 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
 
     setNotifySending(false);
     setNotifyProgressText(null);
+    if (successCount > 0) {
+      logActivity({
+        action: 'author_notified',
+        category: 'email',
+        summary: `Dispatched bulk notification "${activeNotifyTemplate?.name || 'Custom'}" to ${successCount} author(s)`,
+        metadata: { successCount, failCount }
+      });
+    }
     if (failCount === 0) {
       showSuccess(`Successfully dispatched ${successCount} personalized notification(s) via Gmail API!`);
     } else {
@@ -1562,7 +1629,8 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
     { id: 'notifyAuthors' as const, label: 'Notify Authors', icon: Send },
     { id: 'users' as const, label: 'User & Reviewer Roles', icon: UserCheck, badge: allUsers.length },
     { id: 'templates' as const, label: 'Email Templates', icon: LayoutTemplate },
-    { id: 'email' as const, label: 'Email API Tester', icon: Mail }
+    { id: 'email' as const, label: 'Email API Tester', icon: Mail },
+    { id: 'auditLogs' as const, label: 'Activity Logs', icon: Activity, badge: auditLogsList.length }
   ];
 
   return (
@@ -1698,6 +1766,9 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
               <optgroup label="Communications">
                 <option value="templates">Email Templates</option>
                 <option value="email">Email API Tester</option>
+              </optgroup>
+              <optgroup label="System &amp; Security">
+                <option value="auditLogs">Activity Logs ({auditLogsList.length})</option>
               </optgroup>
             </select>
             <ChevronDown size={14} style={{ position: 'absolute', right: '8px', pointerEvents: 'none', color: '#64748b' }} />
@@ -8871,6 +8942,178 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
               </form>
             </div>
           )}
+
+          {/* TAB 18: SYSTEM ACTIVITY & AUDIT LOGS DASHBOARD */}
+          {activeTab === 'auditLogs' && (() => {
+            const filteredLogs = auditLogsList.filter(log => {
+              if (auditCategoryFilter !== 'all' && log.category !== auditCategoryFilter) return false;
+              const q = auditSearch.trim().toLowerCase();
+              if (!q) return true;
+              return (
+                log.action.toLowerCase().includes(q) ||
+                log.summary.toLowerCase().includes(q) ||
+                (log.actorEmail || '').toLowerCase().includes(q) ||
+                (log.actorName || '').toLowerCase().includes(q) ||
+                (log.targetId || '').toLowerCase().includes(q)
+              );
+            });
+
+            const categoryStyles: Record<AuditLogCategory, { label: string; bg: string; color: string }> = {
+              auth: { label: 'Auth', bg: '#e0f2fe', color: '#0369a1' },
+              submission: { label: 'Submission', bg: '#f0fdf4', color: '#15803d' },
+              review: { label: 'Review', bg: '#fef3c7', color: '#b45309' },
+              cms: { label: 'CMS', bg: '#f3e8ff', color: '#7e22ce' },
+              email: { label: 'Email', bg: '#fce7f3', color: '#be185d' },
+              user_admin: { label: 'User Admin', bg: '#fee2e2', color: '#b91c1c' }
+            };
+
+            return (
+              <div style={{ display: 'grid', gap: '18px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+                  <div>
+                    <h4 style={{ margin: 0, color: '#0f3d3e', fontSize: '1.15rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <Activity size={20} color="#0f3d3e" /> System Activity &amp; Audit Logs
+                    </h4>
+                    <p style={{ margin: '4px 0 0 0', color: '#64748b', fontSize: '0.88rem' }}>
+                      Immutable audit trail of logins, registrations, manuscript submissions, peer reviews, CMS edits, and email dispatches.
+                    </p>
+                  </div>
+                  <div style={{ display: 'flex', gap: '8px' }}>
+                    <button
+                      type="button"
+                      onClick={loadAuditLogs}
+                      disabled={auditLogsLoading}
+                      className="btn btn-outline-primary btn-sm"
+                      style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                    >
+                      <RefreshCw size={14} /> {auditLogsLoading ? 'Loading...' : 'Refresh'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleExportAuditLogsCSV}
+                      className="btn btn-primary btn-sm"
+                      style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                    >
+                      <Download size={14} /> Export CSV
+                    </button>
+                  </div>
+                </div>
+
+                {/* Summary Stat Cards */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '12px' }}>
+                  <div style={{ padding: '14px 16px', backgroundColor: '#f8fafc', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+                    <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>Total Logged Events</div>
+                    <div style={{ fontSize: '1.4rem', fontWeight: 800, color: '#0f3d3e', marginTop: '2px' }}>{auditLogsList.length}</div>
+                  </div>
+                  <div style={{ padding: '14px 16px', backgroundColor: '#f0fdf4', borderRadius: '10px', border: '1px solid #bbf7d0' }}>
+                    <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#15803d', textTransform: 'uppercase' }}>Submissions &amp; Reviews</div>
+                    <div style={{ fontSize: '1.4rem', fontWeight: 800, color: '#15803d', marginTop: '2px' }}>
+                      {auditLogsList.filter(l => l.category === 'submission' || l.category === 'review').length}
+                    </div>
+                  </div>
+                  <div style={{ padding: '14px 16px', backgroundColor: '#faf5ff', borderRadius: '10px', border: '1px solid #e9d5ff' }}>
+                    <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#7e22ce', textTransform: 'uppercase' }}>CMS Changes</div>
+                    <div style={{ fontSize: '1.4rem', fontWeight: 800, color: '#7e22ce', marginTop: '2px' }}>
+                      {auditLogsList.filter(l => l.category === 'cms').length}
+                    </div>
+                  </div>
+                  <div style={{ padding: '14px 16px', backgroundColor: '#fdf2f8', borderRadius: '10px', border: '1px solid #fbcfe8' }}>
+                    <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#be185d', textTransform: 'uppercase' }}>Emails &amp; User Admin</div>
+                    <div style={{ fontSize: '1.4rem', fontWeight: 800, color: '#be185d', marginTop: '2px' }}>
+                      {auditLogsList.filter(l => l.category === 'email' || l.category === 'user_admin').length}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Filters & Search */}
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', padding: '12px 14px', backgroundColor: '#f8fafc', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+                  <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                    {(['all', 'auth', 'submission', 'review', 'cms', 'email', 'user_admin'] as const).map(cat => (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => setAuditCategoryFilter(cat)}
+                        style={{
+                          padding: '4px 10px',
+                          borderRadius: '6px',
+                          fontSize: '0.78rem',
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                          border: auditCategoryFilter === cat ? '1px solid #0f3d3e' : '1px solid #cbd5e1',
+                          backgroundColor: auditCategoryFilter === cat ? '#0f3d3e' : '#ffffff',
+                          color: auditCategoryFilter === cat ? '#ffffff' : '#475569'
+                        }}
+                      >
+                        {cat === 'all' ? 'All Events' : categoryStyles[cat].label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <input
+                    type="text"
+                    value={auditSearch}
+                    onChange={(e) => setAuditSearch(e.target.value)}
+                    placeholder="Search action, actor, paper ID, summary..."
+                    style={{ ...inputStyle, width: '270px', padding: '6px 12px', fontSize: '0.84rem' }}
+                  />
+                </div>
+
+                {/* Logs Table */}
+                <div style={{ border: '1px solid #e2e8f0', borderRadius: '12px', overflowX: 'auto', backgroundColor: '#ffffff' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.84rem' }}>
+                    <thead>
+                      <tr style={{ backgroundColor: '#f1f5f9', borderBottom: '1px solid #e2e8f0', textAlign: 'left', color: '#334155' }}>
+                        <th style={{ padding: '10px 14px', whiteSpace: 'nowrap' }}>Timestamp</th>
+                        <th style={{ padding: '10px 14px' }}>Category</th>
+                        <th style={{ padding: '10px 14px' }}>Action</th>
+                        <th style={{ padding: '10px 14px' }}>Actor</th>
+                        <th style={{ padding: '10px 14px' }}>Target</th>
+                        <th style={{ padding: '10px 14px' }}>Summary</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredLogs.length === 0 ? (
+                        <tr>
+                          <td colSpan={6} style={{ padding: '32px', textAlign: 'center', color: '#64748b' }}>
+                            {auditLogsLoading ? 'Loading activity logs...' : 'No activity logs match the current filter.'}
+                          </td>
+                        </tr>
+                      ) : (
+                        filteredLogs.map(log => {
+                          const cat = categoryStyles[log.category] || { label: log.category, bg: '#f1f5f9', color: '#475569' };
+                          return (
+                            <tr key={log.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                              <td style={{ padding: '10px 14px', whiteSpace: 'nowrap', color: '#64748b', fontSize: '0.78rem' }}>
+                                {new Date(log.createdAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                              </td>
+                              <td style={{ padding: '10px 14px', whiteSpace: 'nowrap' }}>
+                                <span style={{ padding: '2px 8px', borderRadius: '9999px', fontSize: '0.72rem', fontWeight: 700, backgroundColor: cat.bg, color: cat.color }}>
+                                  {cat.label}
+                                </span>
+                              </td>
+                              <td style={{ padding: '10px 14px', fontFamily: 'monospace', fontSize: '0.78rem', color: '#0f3d3e', fontWeight: 600 }}>
+                                {log.action}
+                              </td>
+                              <td style={{ padding: '10px 14px' }}>
+                                <div style={{ fontWeight: 600, color: '#0f172a' }}>{log.actorName || 'System / Admin'}</div>
+                                {log.actorEmail && <div style={{ fontSize: '0.74rem', color: '#64748b' }}>{log.actorEmail}</div>}
+                              </td>
+                              <td style={{ padding: '10px 14px', fontFamily: 'monospace', fontSize: '0.76rem', color: '#475569' }}>
+                                {log.targetId || '—'}
+                              </td>
+                              <td style={{ padding: '10px 14px', color: '#334155', minWidth: '240px' }}>
+                                {log.summary}
+                              </td>
+                            </tr>
+                          );
+                        })
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            );
+          })()}
 
         </div>
       </div>

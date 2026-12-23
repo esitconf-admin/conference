@@ -273,3 +273,18 @@ export interface ManuscriptSubmission {
   evaluations?: ReviewEvaluation[];
 }
 
+export type AuditLogCategory = 'auth' | 'submission' | 'review' | 'cms' | 'email' | 'user_admin';
+
+export interface AuditLogEntry {
+  id: string;
+  action: string;
+  category: AuditLogCategory;
+  actorUid?: string;
+  actorEmail?: string;
+  actorName?: string;
+  targetId?: string;
+  summary: string;
+  metadata?: Record<string, string | number | boolean>;
+  createdAt: string;
+}
+
