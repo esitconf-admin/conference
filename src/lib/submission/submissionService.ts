@@ -263,6 +263,83 @@ export async function withdrawSubmission(submissionId: string): Promise<{ succes
   }
 }
 
+export async function submitCameraReadyManuscript(params: {
+  submission: ManuscriptSubmission;
+  file: File;
+}): Promise<{ success: boolean; cameraReadyPdfUrl?: string; cameraReadySubmittedAt?: string; error?: string }> {
+  try {
+    const { submission, file } = params;
+    const timestampIso = new Date().toISOString();
+    const base64Data = await fileToBase64(file);
+
+    let cameraReadyPdfUrl = DEFAULT_DRIVE_FOLDER_URL;
+
+    const response = await fetch('/api/submit-manuscript', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        submissionId: `${submission.id}-CAMERA-READY`,
+        paperTitle: `[Camera-Ready] ${submission.title}`,
+        authorName: submission.authorName,
+        authorEmail: submission.authorEmail,
+        track: submission.track,
+        fileName: file.name,
+        mimeType: file.type || 'application/pdf',
+        fileData: base64Data
+      })
+    });
+
+    if (response.ok) {
+      const json = await response.json();
+      if (json.driveUrl) {
+        cameraReadyPdfUrl = json.driveUrl;
+      }
+    } else {
+      const errJson = await response.json().catch(() => ({}));
+      return {
+        success: false,
+        error: errJson.error || 'Failed to upload camera-ready PDF to storage.'
+      };
+    }
+
+    const updates: Partial<ManuscriptSubmission> = {
+      cameraReadyPdfUrl,
+      cameraReadyFileName: file.name,
+      cameraReadySubmittedAt: timestampIso,
+      updatedAt: timestampIso
+    };
+
+    if (isFirebaseConfigured && db) {
+      await updateDoc(doc(db, 'submissions', submission.id), updates);
+    }
+
+    if (typeof window !== 'undefined') {
+      try {
+        const stored = localStorage.getItem(LOCAL_STORAGE_SUBMISSIONS_KEY);
+        if (stored) {
+          const list: ManuscriptSubmission[] = JSON.parse(stored);
+          const updatedList = list.map(sub => sub.id === submission.id ? { ...sub, ...updates } : sub);
+          localStorage.setItem(LOCAL_STORAGE_SUBMISSIONS_KEY, JSON.stringify(updatedList));
+        }
+      } catch (e) {
+        console.warn('LocalStorage camera-ready update failed:', e);
+      }
+    }
+
+    return {
+      success: true,
+      cameraReadyPdfUrl,
+      cameraReadySubmittedAt: timestampIso
+    };
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : 'Failed to upload camera-ready manuscript';
+    console.error('Camera-ready upload error:', msg);
+    return { success: false, error: msg };
+  }
+}
+
 /**
  * Converts File object to base64 string
  */

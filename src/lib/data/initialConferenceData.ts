@@ -460,6 +460,40 @@ Prof. Dr. David T.W. Lin (National University of Tainan, Taiwan) – Low Grade W
       linkLabel: 'More details'
     }
   ],
+  deadlineControls: {
+    submission: {
+      enabled: false,
+      enforceBlock: false,
+      date: '',
+      time: '23:59',
+      timezoneOffset: '+07:00',
+      closedMessage: 'The manuscript submission deadline has passed. New submissions are currently closed.'
+    },
+    review: {
+      enabled: false,
+      enforceBlock: false,
+      date: '',
+      time: '23:59',
+      timezoneOffset: '+07:00',
+      closedMessage: 'The peer review evaluation deadline has passed. Submitting or modifying evaluations is currently locked.'
+    },
+    cameraReady: {
+      enabled: false,
+      enforceBlock: false,
+      date: '',
+      time: '23:59',
+      timezoneOffset: '+07:00',
+      closedMessage: 'The camera-ready paper submission deadline has passed.'
+    },
+    registration: {
+      enabled: false,
+      enforceBlock: false,
+      date: '',
+      time: '23:59',
+      timezoneOffset: '+07:00',
+      closedMessage: 'The registration deadline has passed.'
+    }
+  },
   contactInfo: {
     chairperson: 'Assoc. Prof. Dr. Rattanakorn Phadungthin',
     chairpersonEmail: 'esitconf@gmail.com',

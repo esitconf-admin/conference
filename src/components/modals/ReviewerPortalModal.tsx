@@ -9,6 +9,7 @@ import { useAuth } from '../../lib/context/AuthContext';
 import { useConferenceData } from '../../lib/context/ConferenceDataContext';
 import { ManuscriptSubmission, ReviewEvaluation } from '../../lib/types';
 import { getAssignedPapersForReviewer, submitPaperEvaluation } from '../../lib/review/reviewService';
+import { getDeadlineStatus } from '../../lib/utils/deadlineUtils';
 
 interface ReviewerPortalModalProps {
   isOpen: boolean;
@@ -31,6 +32,10 @@ export default function ReviewerPortalModal({
 }: ReviewerPortalModalProps) {
   const { currentUser, isReviewer, isAdmin } = useAuth();
   const { content } = useConferenceData();
+  const reviewDeadlineStatus = getDeadlineStatus(
+    content.deadlineControls?.review,
+    'The peer review evaluation deadline has passed. Submitting or modifying evaluations is currently locked.'
+  );
 
   const [assignedPapers, setAssignedPapers] = useState<ManuscriptSubmission[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
@@ -148,6 +153,10 @@ export default function ReviewerPortalModal({
 
   const handleSubmitReview = async (e: React.FormEvent, paper: ManuscriptSubmission) => {
     e.preventDefault();
+    if (reviewDeadlineStatus.isBlocked) {
+      alert(reviewDeadlineStatus.closedMessage);
+      return;
+    }
     if (!commentsForAuthor.trim()) {
       alert('Please provide feedback comments for the authors.');
       return;
@@ -277,6 +286,29 @@ export default function ReviewerPortalModal({
 
         {/* Modal Body */}
         <div className="modal-body-responsive">
+          {reviewDeadlineStatus.isConfigured && (
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '10px',
+              padding: '12px 16px',
+              borderRadius: '10px',
+              marginBottom: '16px',
+              backgroundColor: reviewDeadlineStatus.isBlocked ? '#fef2f2' : reviewDeadlineStatus.isPassed ? '#fffbeb' : '#f0fdfa',
+              border: `1px solid ${reviewDeadlineStatus.isBlocked ? '#fecaca' : reviewDeadlineStatus.isPassed ? '#fde68a' : '#99f6e4'}`,
+              color: reviewDeadlineStatus.isBlocked ? '#991b1b' : reviewDeadlineStatus.isPassed ? '#92400e' : '#0f3d3e',
+              fontSize: '0.86rem',
+              fontWeight: 600
+            }}>
+              {reviewDeadlineStatus.isBlocked ? <Lock size={16} /> : <Clock size={16} />}
+              <span>
+                {reviewDeadlineStatus.isBlocked
+                  ? `Review Evaluation Locked — ${reviewDeadlineStatus.closedMessage} (Cutoff: ${reviewDeadlineStatus.formattedDeadline})`
+                  : `Peer Review Deadline: ${reviewDeadlineStatus.formattedDeadline}${reviewDeadlineStatus.isPassed ? ' (Grace period active)' : ''}`}
+              </span>
+            </div>
+          )}
+
           {successBanner && (
             <div style={successBannerStyle}>
               <CheckCircle2 size={18} color="#059669" />
@@ -597,24 +629,37 @@ export default function ReviewerPortalModal({
                             />
                           </div>
 
-                          {/* Form Submit & Cancel */}
-                          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '6px' }}>
-                            <button
-                              type="button"
-                              onClick={() => setActiveSubmissionId(null)}
-                              className="btn btn-outline-primary btn-sm"
-                            >
-                              Cancel
-                            </button>
-                            <button
-                              type="submit"
-                              disabled={submitting}
-                              className="btn btn-primary btn-sm"
-                              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '8px 20px' }}
-                            >
-                              <Send size={15} />
-                              <span>{submitting ? 'Submitting Evaluation...' : 'Submit Evaluation Score'}</span>
-                            </button>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', marginTop: '6px', flexWrap: 'wrap' }}>
+                            {reviewDeadlineStatus.isBlocked ? (
+                              <span style={{ fontSize: '0.82rem', fontWeight: 700, color: '#b91c1c', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                                <Lock size={14} /> {reviewDeadlineStatus.closedMessage}
+                              </span>
+                            ) : <span />}
+                            <div style={{ display: 'flex', gap: '10px' }}>
+                              <button
+                                type="button"
+                                onClick={() => setActiveSubmissionId(null)}
+                                className="btn btn-outline-primary btn-sm"
+                              >
+                                Cancel
+                              </button>
+                              <button
+                                type="submit"
+                                disabled={submitting || reviewDeadlineStatus.isBlocked}
+                                className="btn btn-primary btn-sm"
+                                style={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '6px',
+                                  padding: '8px 20px',
+                                  opacity: reviewDeadlineStatus.isBlocked ? 0.5 : 1,
+                                  cursor: reviewDeadlineStatus.isBlocked ? 'not-allowed' : 'pointer'
+                                }}
+                              >
+                                <Send size={15} />
+                                <span>{reviewDeadlineStatus.isBlocked ? 'Evaluation Locked' : submitting ? 'Submitting Evaluation...' : 'Submit Evaluation Score'}</span>
+                              </button>
+                            </div>
                           </div>
                         </form>
                       </div>

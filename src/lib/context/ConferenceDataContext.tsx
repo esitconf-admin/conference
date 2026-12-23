@@ -1,7 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { ConferenceContent, ImportantDateItem, NewsItem, CommitteeGroup, KeynoteSpeaker, GuidelineItem, SponsorItem, PreviousConferenceItem, QuickInfoCardItem } from '../types';
+import { ConferenceContent, ImportantDateItem, NewsItem, CommitteeGroup, KeynoteSpeaker, GuidelineItem, SponsorItem, PreviousConferenceItem, QuickInfoCardItem, DeadlineControlsConfig } from '../types';
 import { initialConferenceData } from '../data/initialConferenceData';
 import { db, isFirebaseConfigured } from '../firebase/config';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
@@ -24,6 +24,7 @@ interface ConferenceDataContextType {
   updateSponsors: (sponsors: SponsorItem[]) => Promise<boolean>;
   updatePreviousConferences: (previousConferences: PreviousConferenceItem[]) => Promise<boolean>;
   updateQuickInfoCards: (quickInfoCards: QuickInfoCardItem[]) => Promise<boolean>;
+  updateDeadlineControls: (deadlineControls: DeadlineControlsConfig) => Promise<boolean>;
   updateContactInfo: (contactInfo: Partial<ConferenceContent['contactInfo']>) => Promise<boolean>;
   resetToDefault: () => Promise<boolean>;
 }
@@ -265,6 +266,10 @@ export function ConferenceDataProvider({ children }: { children: React.ReactNode
     return saveContent(prev => ({ ...prev, quickInfoCards }));
   };
 
+  const updateDeadlineControls = async (deadlineControls: DeadlineControlsConfig): Promise<boolean> => {
+    return saveContent(prev => ({ ...prev, deadlineControls }));
+  };
+
   const updateContactInfo = async (contactUpdates: Partial<ConferenceContent['contactInfo']>): Promise<boolean> => {
     return saveContent(prev => ({
       ...prev,
@@ -298,6 +303,7 @@ export function ConferenceDataProvider({ children }: { children: React.ReactNode
       updateSponsors,
       updatePreviousConferences,
       updateQuickInfoCards,
+      updateDeadlineControls,
       updateContactInfo,
       resetToDefault
     }}>

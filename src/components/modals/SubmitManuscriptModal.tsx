@@ -3,12 +3,13 @@
 import React, { useState, useEffect } from 'react';
 import {
   X, UploadCloud, FileText, CheckCircle2, AlertCircle, Sparkles, ExternalLink,
-  ShieldCheck, Check, Users, UserPlus, Trash2, Mail, Building, Plus, Search
+  ShieldCheck, Check, Users, UserPlus, Trash2, Mail, Building, Plus, Search, Lock, Clock
 } from 'lucide-react';
 import { useAuth } from '../../lib/context/AuthContext';
 import { useConferenceData } from '../../lib/context/ConferenceDataContext';
 import { submitManuscript } from '../../lib/submission/submissionService';
 import { CoAuthorInfo } from '../../lib/types';
+import { getDeadlineStatus } from '../../lib/utils/deadlineUtils';
 import confetti from 'canvas-confetti';
 
 interface SubmitManuscriptModalProps {
@@ -60,6 +61,11 @@ export default function SubmitManuscriptModal({ isOpen, onClose, onRequireAuth }
     }
   }, [isOpen, fetchAllUsers]);
 
+  const submissionDeadlineStatus = getDeadlineStatus(
+    content.deadlineControls?.submission,
+    'The manuscript submission deadline has passed. New submissions are currently closed.'
+  );
+
   if (!isOpen) return null;
 
   if (!currentUser) {
@@ -98,6 +104,62 @@ export default function SubmitManuscriptModal({ isOpen, onClose, onRequireAuth }
             </button>
             <button onClick={() => { onClose(); onRequireAuth(); }} className="btn btn-primary btn-sm">
               Sign In / Register
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (submissionDeadlineStatus.isBlocked) {
+    return (
+      <div className="modal-overlay-responsive">
+        <div
+          className="modal-content-responsive"
+          style={{
+            maxWidth: '500px',
+            padding: '28px 24px',
+            textAlign: 'center'
+          }}
+        >
+          <div style={{
+            width: '60px',
+            height: '60px',
+            borderRadius: '50%',
+            backgroundColor: '#fee2e2',
+            color: '#b91c1c',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            margin: '0 auto 14px auto'
+          }}>
+            <Lock size={28} />
+          </div>
+          <h3 style={{ fontSize: '1.25rem', color: '#0f3d3e', marginBottom: '8px' }}>
+            Manuscript Submissions Closed
+          </h3>
+          <p style={{ color: '#475569', fontSize: '0.92rem', marginBottom: '14px', lineHeight: '1.55' }}>
+            {submissionDeadlineStatus.closedMessage}
+          </p>
+          <div style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '6px',
+            padding: '6px 14px',
+            borderRadius: '9999px',
+            backgroundColor: '#fef2f2',
+            border: '1px solid #fecaca',
+            color: '#991b1b',
+            fontSize: '0.82rem',
+            fontWeight: 700,
+            marginBottom: '22px'
+          }}>
+            <Clock size={14} />
+            <span>Cutoff: {submissionDeadlineStatus.formattedDeadline}</span>
+          </div>
+          <div>
+            <button onClick={onClose} className="btn btn-primary btn-sm">
+              Close
             </button>
           </div>
         </div>
@@ -183,6 +245,11 @@ export default function SubmitManuscriptModal({ isOpen, onClose, onRequireAuth }
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+
+    if (submissionDeadlineStatus.isBlocked) {
+      setError(submissionDeadlineStatus.closedMessage);
+      return;
+    }
 
     if (!title.trim() || !abstract.trim()) {
       setError('Please provide paper title and abstract.');
@@ -346,6 +413,26 @@ export default function SubmitManuscriptModal({ isOpen, onClose, onRequireAuth }
             </div>
           ) : (
             <form onSubmit={handleSubmit} style={{ display: 'grid', gap: '16px' }}>
+              {submissionDeadlineStatus.isConfigured && (
+                <div style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  padding: '10px 14px',
+                  backgroundColor: submissionDeadlineStatus.isPassed ? '#fffbeb' : '#f0fdfa',
+                  border: `1px solid ${submissionDeadlineStatus.isPassed ? '#fde68a' : '#99f6e4'}`,
+                  borderRadius: '8px',
+                  color: submissionDeadlineStatus.isPassed ? '#92400e' : '#0f3d3e',
+                  fontSize: '0.84rem',
+                  fontWeight: 600
+                }}>
+                  <Clock size={16} />
+                  <span>
+                    Submission Deadline: <strong>{submissionDeadlineStatus.formattedDeadline}</strong>
+                    {submissionDeadlineStatus.isPassed ? ' (Grace period active)' : ''}
+                  </span>
+                </div>
+              )}
               {error && (
                 <div style={{
                   display: 'flex',

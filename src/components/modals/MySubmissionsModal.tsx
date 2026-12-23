@@ -7,7 +7,8 @@ import {
 import { useAuth } from '../../lib/context/AuthContext';
 import { useConferenceData } from '../../lib/context/ConferenceDataContext';
 import { ManuscriptSubmission } from '../../lib/types';
-import { getAllSubmissions, withdrawSubmission } from '../../lib/submission/submissionService';
+import { getAllSubmissions, withdrawSubmission, submitCameraReadyManuscript } from '../../lib/submission/submissionService';
+import { getDeadlineStatus } from '../../lib/utils/deadlineUtils';
 
 const ESIT_DRIVE_FOLDER_URL = 'https://drive.google.com/drive/folders/1A7BPBWVm812p34MAwF06r5G-g-YRP9Od';
 
@@ -26,12 +27,24 @@ export default function MySubmissionsModal({
 }: MySubmissionsModalProps) {
   const { currentUser } = useAuth();
   const { content } = useConferenceData();
+  const submissionDeadlineStatus = getDeadlineStatus(
+    content.deadlineControls?.submission,
+    'The manuscript submission deadline has passed. New submissions are currently closed.'
+  );
+  const cameraReadyDeadlineStatus = getDeadlineStatus(
+    content.deadlineControls?.cameraReady,
+    'The camera-ready paper submission deadline has passed.'
+  );
 
   const [mySubmissions, setMySubmissions] = useState<ManuscriptSubmission[]>([]);
   const [loading, setLoading] = useState(false);
   const [withdrawingId, setWithdrawingId] = useState<string | null>(null);
   const [confirmWithdrawId, setConfirmWithdrawId] = useState<string | null>(null);
   const [actionSuccessMsg, setActionSuccessMsg] = useState<string | null>(null);
+  const [cameraReadyTargetId, setCameraReadyTargetId] = useState<string | null>(null);
+  const [cameraReadyFile, setCameraReadyFile] = useState<File | null>(null);
+  const [cameraReadyUploading, setCameraReadyUploading] = useState(false);
+  const [cameraReadyError, setCameraReadyError] = useState<string | null>(null);
 
   const fetchMyPapers = async () => {
     if (!currentUser) return;
@@ -62,6 +75,59 @@ export default function MySubmissionsModal({
       alert('An error occurred while withdrawing your manuscript.');
     } finally {
       setWithdrawingId(null);
+    }
+  };
+
+  const handleCameraReadyFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setCameraReadyError(null);
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
+      setCameraReadyError('Please upload a valid PDF file (.pdf).');
+      return;
+    }
+    if (file.size > 25 * 1024 * 1024) {
+      setCameraReadyError('File size exceeds the 25 MB limit.');
+      return;
+    }
+    setCameraReadyFile(file);
+  };
+
+  const handleCameraReadyUpload = async (paper: ManuscriptSubmission) => {
+    if (cameraReadyDeadlineStatus.isBlocked) {
+      setCameraReadyError(cameraReadyDeadlineStatus.closedMessage);
+      return;
+    }
+    if (!cameraReadyFile) {
+      setCameraReadyError('Please select a PDF file first.');
+      return;
+    }
+
+    setCameraReadyUploading(true);
+    setCameraReadyError(null);
+    const result = await submitCameraReadyManuscript({
+      submission: paper,
+      file: cameraReadyFile
+    });
+    setCameraReadyUploading(false);
+
+    if (result.success) {
+      setMySubmissions(prev => prev.map(p =>
+        p.id === paper.id
+          ? {
+              ...p,
+              cameraReadyPdfUrl: result.cameraReadyPdfUrl,
+              cameraReadyFileName: cameraReadyFile.name,
+              cameraReadySubmittedAt: result.cameraReadySubmittedAt
+            }
+          : p
+      ));
+      setCameraReadyTargetId(null);
+      setCameraReadyFile(null);
+      setActionSuccessMsg(`Camera-ready PDF for ${paper.id} uploaded successfully.`);
+      setTimeout(() => setActionSuccessMsg(null), 5000);
+    } else {
+      setCameraReadyError(result.error || 'Failed to upload camera-ready PDF.');
     }
   };
 
@@ -244,15 +310,41 @@ export default function MySubmissionsModal({
         }}>
           <div style={{ fontSize: '0.86rem', color: '#475569' }}>
             Author Profile: <strong>{currentUser.firstName} {currentUser.lastName}</strong> ({currentUser.organization})
+            {cameraReadyDeadlineStatus.isConfigured && (
+              <span style={{
+                marginLeft: '10px',
+                padding: '2px 8px',
+                borderRadius: '9999px',
+                fontSize: '0.75rem',
+                fontWeight: 700,
+                backgroundColor: cameraReadyDeadlineStatus.isBlocked ? '#fee2e2' : '#f0fdfa',
+                color: cameraReadyDeadlineStatus.isBlocked ? '#b91c1c' : '#0f3d3e'
+              }}>
+                Camera-Ready Cutoff: {cameraReadyDeadlineStatus.formattedDeadline}
+                {cameraReadyDeadlineStatus.isBlocked ? ' (Closed)' : ''}
+              </span>
+            )}
           </div>
 
           <button
-            onClick={() => { onClose(); onOpenNewSubmission(); }}
+            onClick={() => {
+              if (submissionDeadlineStatus.isBlocked) return;
+              onClose();
+              onOpenNewSubmission();
+            }}
+            disabled={submissionDeadlineStatus.isBlocked}
+            title={submissionDeadlineStatus.isBlocked ? submissionDeadlineStatus.closedMessage : 'Submit New Manuscript'}
             className="btn btn-primary btn-sm"
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              opacity: submissionDeadlineStatus.isBlocked ? 0.55 : 1,
+              cursor: submissionDeadlineStatus.isBlocked ? 'not-allowed' : 'pointer'
+            }}
           >
-            <Plus size={15} />
-            <span>Submit New Manuscript</span>
+            {submissionDeadlineStatus.isBlocked ? <Lock size={15} /> : <Plus size={15} />}
+            <span>{submissionDeadlineStatus.isBlocked ? 'Submissions Closed' : 'Submit New Manuscript'}</span>
           </button>
         </div>
 
@@ -311,12 +403,21 @@ export default function MySubmissionsModal({
                 You have not submitted any papers to {content.hero.edition} yet. Submit your original IEEE-formatted research to begin the peer-review process.
               </p>
               <button
-                onClick={() => { onClose(); onOpenNewSubmission(); }}
+                onClick={() => {
+                  if (submissionDeadlineStatus.isBlocked) return;
+                  onClose();
+                  onOpenNewSubmission();
+                }}
+                disabled={submissionDeadlineStatus.isBlocked}
                 className="btn btn-primary"
-                style={{ padding: '10px 24px' }}
+                style={{
+                  padding: '10px 24px',
+                  opacity: submissionDeadlineStatus.isBlocked ? 0.55 : 1,
+                  cursor: submissionDeadlineStatus.isBlocked ? 'not-allowed' : 'pointer'
+                }}
               >
-                <UploadCloud size={16} />
-                <span>Submit Your First Manuscript</span>
+                {submissionDeadlineStatus.isBlocked ? <Lock size={16} /> : <UploadCloud size={16} />}
+                <span>{submissionDeadlineStatus.isBlocked ? 'Submissions Closed' : 'Submit Your First Manuscript'}</span>
               </button>
             </div>
           ) : (
@@ -459,6 +560,70 @@ export default function MySubmissionsModal({
                           <span>Manuscript</span>
                         </a>
 
+                        {/* Camera-Ready Actions for Accepted Papers */}
+                        {paper.status === 'accepted' && (
+                          <>
+                            {paper.cameraReadyPdfUrl && (
+                              <a
+                                href={paper.cameraReadyPdfUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title={`Open Camera-Ready PDF (${paper.cameraReadyFileName || 'PDF'})`}
+                                style={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '6px',
+                                  padding: '6px 12px',
+                                  backgroundColor: '#ecfdf5',
+                                  color: '#047857',
+                                  border: '1px solid #6ee7b7',
+                                  borderRadius: '6px',
+                                  fontSize: '0.82rem',
+                                  fontWeight: 700,
+                                  textDecoration: 'none'
+                                }}
+                              >
+                                <CheckCircle2 size={14} />
+                                <span>Camera-Ready PDF</span>
+                              </a>
+                            )}
+
+                            <button
+                              type="button"
+                              disabled={cameraReadyDeadlineStatus.isBlocked}
+                              title={cameraReadyDeadlineStatus.isBlocked ? cameraReadyDeadlineStatus.closedMessage : 'Upload Camera-Ready PDF'}
+                              onClick={() => {
+                                if (cameraReadyDeadlineStatus.isBlocked) return;
+                                setCameraReadyError(null);
+                                setCameraReadyFile(null);
+                                setCameraReadyTargetId(cameraReadyTargetId === paper.id ? null : paper.id);
+                              }}
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '6px',
+                                padding: '6px 12px',
+                                backgroundColor: cameraReadyDeadlineStatus.isBlocked ? '#f1f5f9' : '#0f3d3e',
+                                color: cameraReadyDeadlineStatus.isBlocked ? '#94a3b8' : '#ffffff',
+                                border: cameraReadyDeadlineStatus.isBlocked ? '1px solid #cbd5e1' : '1px solid #0f3d3e',
+                                borderRadius: '6px',
+                                fontSize: '0.82rem',
+                                fontWeight: 600,
+                                cursor: cameraReadyDeadlineStatus.isBlocked ? 'not-allowed' : 'pointer'
+                              }}
+                            >
+                              {cameraReadyDeadlineStatus.isBlocked ? <Lock size={13} /> : <UploadCloud size={14} />}
+                              <span>
+                                {cameraReadyDeadlineStatus.isBlocked
+                                  ? 'Camera-Ready Closed'
+                                  : paper.cameraReadyPdfUrl
+                                    ? 'Replace Camera-Ready'
+                                    : 'Upload Camera-Ready'}
+                              </span>
+                            </button>
+                          </>
+                        )}
+
                         {/* Author Withdraw Submission Action */}
                         {canWithdraw ? (
                           <button
@@ -505,6 +670,55 @@ export default function MySubmissionsModal({
                         )}
                       </div>
                     </div>
+
+                    {/* Inline Camera-Ready Upload Box */}
+                    {paper.status === 'accepted' && cameraReadyTargetId === paper.id && !cameraReadyDeadlineStatus.isBlocked && (
+                      <div style={{
+                        marginTop: '12px',
+                        padding: '14px 16px',
+                        backgroundColor: '#f0fdfa',
+                        borderRadius: '8px',
+                        border: '1px solid #99f6e4',
+                        display: 'grid',
+                        gap: '10px'
+                      }}>
+                        <div style={{ fontSize: '0.85rem', fontWeight: 700, color: '#0f3d3e' }}>
+                          Upload Camera-Ready Version (PDF, max 25 MB)
+                        </div>
+                        <input
+                          type="file"
+                          accept=".pdf,application/pdf"
+                          onChange={handleCameraReadyFileSelect}
+                          style={{ fontSize: '0.84rem' }}
+                        />
+                        {cameraReadyError && (
+                          <div style={{ fontSize: '0.8rem', color: '#b91c1c', fontWeight: 600 }}>
+                            {cameraReadyError}
+                          </div>
+                        )}
+                        <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCameraReadyTargetId(null);
+                              setCameraReadyFile(null);
+                              setCameraReadyError(null);
+                            }}
+                            className="btn btn-outline-primary btn-sm"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            disabled={cameraReadyUploading || !cameraReadyFile}
+                            onClick={() => handleCameraReadyUpload(paper)}
+                            className="btn btn-primary btn-sm"
+                          >
+                            {cameraReadyUploading ? 'Uploading...' : 'Submit Camera-Ready PDF'}
+                          </button>
+                        </div>
+                      </div>
+                    )}
 
                     {/* Inline Withdrawal Confirmation Dialog */}
                     {isConfirmingThis && (

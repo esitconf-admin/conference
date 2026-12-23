@@ -29,6 +29,22 @@ export interface ImportantDateItem {
   sortOrder: number;
 }
 
+export interface DeadlineRule {
+  enabled: boolean;
+  enforceBlock: boolean;
+  date: string;
+  time: string;
+  timezoneOffset: string;
+  closedMessage?: string;
+}
+
+export interface DeadlineControlsConfig {
+  submission: DeadlineRule;
+  review: DeadlineRule;
+  cameraReady: DeadlineRule;
+  registration: DeadlineRule;
+}
+
 export interface NewsItem {
   id: string;
   title: string;
@@ -188,6 +204,7 @@ export interface ConferenceContent {
   sponsors?: SponsorItem[];
   previousConferences?: PreviousConferenceItem[];
   quickInfoCards?: QuickInfoCardItem[];
+  deadlineControls?: DeadlineControlsConfig;
   contactInfo: {
     chairperson: string;
     chairpersonEmail: string;
@@ -246,6 +263,9 @@ export interface ManuscriptSubmission {
   coAuthorsList?: CoAuthorInfo[];
   pdfUrl?: string;
   fileName?: string;
+  cameraReadyPdfUrl?: string;
+  cameraReadyFileName?: string;
+  cameraReadySubmittedAt?: string;
   status: 'submitted' | 'under_review' | 'revision_requested' | 'accepted' | 'rejected';
   submittedAt: string;
   updatedAt?: string;

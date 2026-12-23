@@ -119,6 +119,7 @@ conference/
         │   └── submissionService.ts        # Manuscript CRUD operations and tracking
         ├── types.ts                        # Master TypeScript interfaces
         └── utils/
+            ├── deadlineUtils.ts            # Deadline timestamp parser & hard-block status helper
             └── imageUtils.ts               # Google Drive URL parser and converter
 ```
 
@@ -182,6 +183,8 @@ sequenceDiagram
 3. **Automated Notification**:
    - Primary author receives immediate `manuscript_submitted` confirmation with tracking ID.
    - All listed co-authors receive individual `coauthor_submission_notification` emails.
+4. **Camera-Ready Submission (`MySubmissionsModal.tsx`)**:
+   - Authors of `accepted` papers can upload or replace their Camera-Ready PDF (stored in Google Drive under `[<ID>-CAMERA-READY]` and linked in Firestore via `cameraReadyPdfUrl`, `cameraReadyFileName`, `cameraReadySubmittedAt`), gated by the admin-controlled **Camera-Ready Paper Deadline** hard-block.
 
 ---
 
@@ -208,18 +211,19 @@ sequenceDiagram
   1. `Hero & Colors`: Title, dates, venue, background color picker, and live-editable Footer `"Organized By"` text.
   2. `Quick Menus`: Add, edit, reorder (Up/Down), and style the quick-access cards below the Hero banner.
   3. `Important Dates`: Add, edit (including optional note/subtitle), reorder (Up/Down, preserved exactly on the main site), or extend milestone deadlines.
-  4. `News & Updates`: Publish news items with downloadable PDF attachments.
-  5. `Keynotes`: Manage speakers, titles, bios, Google Drive photos, and presentation sequence (reorder via Up/Down buttons, position selector, or drag-and-drop cards).
-  6. `Tracks & Guidelines`: Configure conference research tracks, dynamic topic lists (one per line with automatic blank-line sanitation), and IEEE author/reviewer submission guidelines with optional external links/labels. Supports track and guideline reordering (Up/Down) with live Firestore cloud persistence (`conference_content/main`) and immediate UI synchronization across landing page Call for Papers and the Manuscript Submission wizard.
-  7. `Pricing & Bank`: Registration fees, currency units, bank name, account number, SWIFT code.
-  8. `Committees`: Organize leadership, scientific, and organizing committees, including Up/Down reordering of members within each group.
-  9. `Venue & Travel`: Map URL, hotel info, airport transit instructions.
-  10. `Sponsors & Partners`: Manage sponsor logos with Google Drive support.
-  11. `Past Conferences`: Manage archives with Google Drive links for schedules, proceedings, and photos.
-  12. `Submissions Management`: Assign reviewers, view evaluations, update status, and **Export All to CSV**.
-  13. `User & Reviewer Roles`: Appoint reviewers, toggle admin permissions, suspend/activate accounts.
-  14. `Email Templates`: Edit customizable transactional email templates.
-  15. `Email API Tester`: Live testing tool to verify Google Apps Script webhook integration.
+  4. `Deadline Controls`: Configure exact cutoff date, 24h time, timezone, and closed messages for Manuscript Submission, Peer Review, Camera-Ready, and Registration, with an admin-controlled **Activate Hard-Block After Deadline** toggle enforced in `SubmitManuscriptModal.tsx`, `ReviewerPortalModal.tsx`, and `MySubmissionsModal.tsx`.
+  5. `News & Updates`: Publish news items with downloadable PDF attachments.
+  6. `Keynotes`: Manage speakers, titles, bios, Google Drive photos, and presentation sequence (reorder via Up/Down buttons, position selector, or drag-and-drop cards).
+  7. `Tracks & Guidelines`: Configure conference research tracks, dynamic topic lists (one per line with automatic blank-line sanitation), and IEEE author/reviewer submission guidelines with optional external links/labels. Supports track and guideline reordering (Up/Down) with live Firestore cloud persistence (`conference_content/main`) and immediate UI synchronization across landing page Call for Papers and the Manuscript Submission wizard.
+  8. `Pricing & Bank`: Registration fees, currency units, bank name, account number, SWIFT code.
+  9. `Committees`: Organize leadership, scientific, and organizing committees, including Up/Down reordering of members within each group.
+  10. `Venue & Travel`: Map URL, hotel info, airport transit instructions.
+  11. `Sponsors & Partners`: Manage sponsor logos with Google Drive support.
+  12. `Past Conferences`: Manage archives with Google Drive links for schedules, proceedings, and photos.
+  13. `Submissions Management`: Assign reviewers, view evaluations, update status, and **Export All to CSV**.
+  14. `User & Reviewer Roles`: Appoint reviewers, toggle admin permissions, suspend/activate accounts.
+  15. `Email Templates`: Edit customizable transactional email templates.
+  16. `Email API Tester`: Live testing tool to verify Google Apps Script webhook integration.
 
 ---
 

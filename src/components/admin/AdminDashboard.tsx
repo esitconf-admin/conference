@@ -17,8 +17,9 @@ import {
   ImportantDateItem, NewsItem, KeynoteSpeaker, UserProfile,
   EmailTemplateConfig, ConferenceSEOMetadata, ManuscriptSubmission, ReviewEvaluation, GuidelineItem,
   PricingTier, BankPaymentInfo, CommitteeGroup, VenueInfo, SponsorItem, PreviousConferenceItem,
-  QuickInfoCardItem, QuickInfoIconKey
+  QuickInfoCardItem, QuickInfoIconKey, DeadlineControlsConfig, DeadlineRule
 } from '../../lib/types';
+import { DEFAULT_DEADLINE_CONTROLS, getDeadlineStatus } from '../../lib/utils/deadlineUtils';
 import { sendConferenceEmail } from '../../lib/email/emailService';
 import { getAllSubmissions, updateSubmissionStatus } from '../../lib/submission/submissionService';
 import { assignReviewerToPaper, removeReviewerFromPaper } from '../../lib/review/reviewService';
@@ -56,10 +57,11 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
     updateSponsors,
     updatePreviousConferences,
     updateQuickInfoCards,
+    updateDeadlineControls,
     updateContactInfo
   } = useConferenceData();
 
-  const [activeTab, setActiveTab] = useState<'overview' | 'hero' | 'quickMenus' | 'dates' | 'news' | 'keynotes' | 'tracks' | 'pricing' | 'bank' | 'committees' | 'venue' | 'sponsors' | 'previousConferences' | 'submissions' | 'users' | 'templates' | 'seo' | 'email'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'hero' | 'quickMenus' | 'dates' | 'deadlines' | 'news' | 'keynotes' | 'tracks' | 'pricing' | 'bank' | 'committees' | 'venue' | 'sponsors' | 'previousConferences' | 'submissions' | 'users' | 'templates' | 'seo' | 'email'>('overview');
   const [tabsExpanded, setTabsExpanded] = useState<boolean>(false);
   const tabsContainerRef = useRef<HTMLDivElement>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -179,6 +181,9 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
       ? content.quickInfoCards
       : buildDefaultQuickCards(content)
   );
+  const [deadlineControlsForm, setDeadlineControlsForm] = useState<DeadlineControlsConfig>(
+    content.deadlineControls || DEFAULT_DEADLINE_CONTROLS
+  );
 
   const normalizeGuidelineItems = (list?: (string | GuidelineItem)[]): GuidelineItem[] => {
     if (!list || list.length === 0) return [];
@@ -294,7 +299,9 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
       'Average Score (out of 5)',
       'Review Recommendations',
       'Review Summary & Comments',
-      'Google Drive PDF URL'
+      'Google Drive PDF URL',
+      'Camera-Ready PDF URL',
+      'Camera-Ready Submitted At'
     ];
 
     const escapeCSV = (val: string | number | undefined | null) => {
@@ -348,7 +355,9 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
         escapeCSV(avgScore),
         escapeCSV(recommendationsStr),
         escapeCSV(reviewSummaryStr),
-        escapeCSV(sub.pdfUrl || '')
+        escapeCSV(sub.pdfUrl || ''),
+        escapeCSV(sub.cameraReadyPdfUrl || ''),
+        escapeCSV(sub.cameraReadySubmittedAt ? new Date(sub.cameraReadySubmittedAt).toLocaleString() : '')
       ].join(',');
     });
 
@@ -408,6 +417,14 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
       setQuickCardsList(content.quickInfoCards);
     } else {
       setQuickCardsList(buildDefaultQuickCards(content));
+    }
+    if (content.deadlineControls) {
+      setDeadlineControlsForm({
+        submission: { ...DEFAULT_DEADLINE_CONTROLS.submission, ...content.deadlineControls.submission },
+        review: { ...DEFAULT_DEADLINE_CONTROLS.review, ...content.deadlineControls.review },
+        cameraReady: { ...DEFAULT_DEADLINE_CONTROLS.cameraReady, ...content.deadlineControls.cameraReady },
+        registration: { ...DEFAULT_DEADLINE_CONTROLS.registration, ...content.deadlineControls.registration }
+      });
     }
   }, [content]);
 
@@ -1047,6 +1064,28 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
     }
   };
 
+  const handleSaveDeadlineControls = async () => {
+    const success = await updateDeadlineControls(deadlineControlsForm);
+    if (success) {
+      showSuccess('Deadline date, time, and hard-block controls saved successfully!');
+    } else {
+      showError('Saved locally, but failed to write to live cloud database. Please verify your admin login.');
+    }
+  };
+
+  const updateDeadlineField = (
+    key: keyof DeadlineControlsConfig,
+    patch: Partial<DeadlineRule>
+  ) => {
+    setDeadlineControlsForm(prev => ({
+      ...prev,
+      [key]: {
+        ...prev[key],
+        ...patch
+      }
+    }));
+  };
+
   const handleAddQuickCard = () => {
     const newCard: QuickInfoCardItem = {
       id: 'qc_' + Date.now(),
@@ -1294,6 +1333,7 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
     { id: 'quickMenus' as const, label: 'Quick Menus', icon: LayoutGrid, badge: quickCardsList.length },
     { id: 'seo' as const, label: 'SEO & Social Share Preview', icon: Globe },
     { id: 'dates' as const, label: 'Important Dates', icon: Calendar, badge: datesList.length },
+    { id: 'deadlines' as const, label: 'Deadline Controls', icon: Clock },
     { id: 'news' as const, label: 'News & Updates', icon: Bell, badge: newsList.length },
     { id: 'keynotes' as const, label: 'Keynotes', icon: Users, badge: keynotesList.length },
     { id: 'tracks' as const, label: 'Tracks & Guidelines', icon: Layers, badge: tracksList.length },
@@ -1423,6 +1463,7 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
                 <option value="quickMenus">Quick Menus ({quickCardsList.length})</option>
                 <option value="seo">SEO & Social Share Preview</option>
                 <option value="dates">Important Dates ({datesList.length})</option>
+                <option value="deadlines">Deadline Controls (Date, Time &amp; Hard-Block)</option>
                 <option value="news">News & Updates ({newsList.length})</option>
                 <option value="keynotes">Keynotes ({keynotesList.length})</option>
                 <option value="tracks">Tracks & Guidelines ({tracksList.length})</option>
@@ -3489,6 +3530,170 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
                     </div>
                   </div>
                 ))}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 3B: DEADLINE CONTROLS (DATE, TIME & HARD-BLOCK) */}
+          {activeTab === 'deadlines' && (
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
+                <div>
+                  <h4 style={{ margin: 0, color: '#0f3d3e', fontSize: '1.15rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <Clock size={20} color="#0f3d3e" /> Deadline Date, Time &amp; Hard-Block Controls
+                  </h4>
+                  <p style={{ margin: '4px 0 0 0', color: '#64748b', fontSize: '0.88rem' }}>
+                    Set exact cutoff dates and times for each conference phase. Toggle <strong>Activate Hard-Block</strong> to lock user actions automatically once a deadline passes.
+                  </p>
+                </div>
+                <button type="button" onClick={handleSaveDeadlineControls} className="btn btn-primary btn-sm">
+                  <Save size={16} /> Save Deadline Controls
+                </button>
+              </div>
+
+              <div style={{ display: 'grid', gap: '18px' }}>
+                {(
+                  [
+                    {
+                      key: 'submission' as const,
+                      title: 'Manuscript Submission Deadline',
+                      scope: 'Enforced in Submit Manuscript modal & My Submissions new-paper button.'
+                    },
+                    {
+                      key: 'review' as const,
+                      title: 'Peer Review Evaluation Deadline',
+                      scope: 'Enforced in Technical Reviewer Portal when submitting or editing scores.'
+                    },
+                    {
+                      key: 'cameraReady' as const,
+                      title: 'Camera-Ready Paper Deadline',
+                      scope: 'Displayed in Author Submissions portal for final camera-ready status.'
+                    },
+                    {
+                      key: 'registration' as const,
+                      title: 'Early-Bird / Registration Deadline',
+                      scope: 'Tracks registration cutoff status and displays closed notice when blocked.'
+                    }
+                  ]
+                ).map(({ key, title, scope }) => {
+                  const rule = deadlineControlsForm[key];
+                  const status = getDeadlineStatus(rule);
+
+                  const badgeStyle = !rule.enabled || !status.isConfigured
+                    ? { bg: '#f1f5f9', color: '#64748b', text: rule.enabled ? 'Date Not Set' : 'Disabled' }
+                    : status.isBlocked
+                      ? { bg: '#fee2e2', color: '#b91c1c', text: 'HARD-BLOCKED (Closed)' }
+                      : status.isPassed
+                        ? { bg: '#fef3c7', color: '#b45309', text: 'Passed (Block Inactive)' }
+                        : { bg: '#dcfce7', color: '#15803d', text: 'Active · Open' };
+
+                  return (
+                    <div
+                      key={key}
+                      style={{
+                        padding: '20px',
+                        borderRadius: '12px',
+                        border: status.isBlocked ? '1px solid #fca5a5' : '1px solid #e2e8f0',
+                        backgroundColor: '#f8fafc',
+                        display: 'grid',
+                        gap: '14px'
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+                        <div>
+                          <div style={{ fontSize: '1.02rem', fontWeight: 700, color: '#0f3d3e' }}>{title}</div>
+                          <div style={{ fontSize: '0.8rem', color: '#64748b', marginTop: '2px' }}>{scope}</div>
+                        </div>
+                        <span style={{
+                          padding: '4px 12px',
+                          borderRadius: '9999px',
+                          fontSize: '0.78rem',
+                          fontWeight: 700,
+                          backgroundColor: badgeStyle.bg,
+                          color: badgeStyle.color
+                        }}>
+                          {badgeStyle.text}
+                        </span>
+                      </div>
+
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '20px', padding: '10px 14px', backgroundColor: '#ffffff', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                        <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.86rem', fontWeight: 600, color: '#1e293b', cursor: 'pointer' }}>
+                          <input
+                            type="checkbox"
+                            checked={rule.enabled}
+                            onChange={(e) => updateDeadlineField(key, { enabled: e.target.checked })}
+                            style={{ cursor: 'pointer' }}
+                          />
+                          <span>Enable Deadline</span>
+                        </label>
+
+                        <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.86rem', fontWeight: 700, color: rule.enforceBlock ? '#b91c1c' : '#475569', cursor: 'pointer' }}>
+                          <input
+                            type="checkbox"
+                            checked={rule.enforceBlock}
+                            disabled={!rule.enabled}
+                            onChange={(e) => updateDeadlineField(key, { enforceBlock: e.target.checked })}
+                            style={{ cursor: rule.enabled ? 'pointer' : 'not-allowed' }}
+                          />
+                          <span>Activate Hard-Block After Deadline</span>
+                        </label>
+                      </div>
+
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '12px', opacity: rule.enabled ? 1 : 0.6 }}>
+                        <div>
+                          <label style={labelStyle}>Cutoff Date</label>
+                          <input
+                            type="date"
+                            value={rule.date}
+                            disabled={!rule.enabled}
+                            onChange={(e) => updateDeadlineField(key, { date: e.target.value })}
+                            style={inputStyle}
+                          />
+                        </div>
+
+                        <div>
+                          <label style={labelStyle}>Cutoff Time (24h)</label>
+                          <input
+                            type="time"
+                            value={rule.time || '23:59'}
+                            disabled={!rule.enabled}
+                            onChange={(e) => updateDeadlineField(key, { time: e.target.value })}
+                            style={inputStyle}
+                          />
+                        </div>
+
+                        <div>
+                          <label style={labelStyle}>Timezone</label>
+                          <select
+                            value={rule.timezoneOffset || '+07:00'}
+                            disabled={!rule.enabled}
+                            onChange={(e) => updateDeadlineField(key, { timezoneOffset: e.target.value })}
+                            style={inputStyle}
+                          >
+                            <option value="+07:00">GMT+7 (Bangkok / Hanoi)</option>
+                            <option value="+08:00">GMT+8 (Singapore / Beijing)</option>
+                            <option value="+09:00">GMT+9 (Tokyo / Seoul)</option>
+                            <option value="+00:00">UTC / GMT+0</option>
+                            <option value="-05:00">GMT-5 (US Eastern)</option>
+                            <option value="-08:00">GMT-8 (US Pacific)</option>
+                          </select>
+                        </div>
+                      </div>
+
+                      <div style={{ opacity: rule.enabled ? 1 : 0.6 }}>
+                        <label style={labelStyle}>Message Shown When Hard-Blocked</label>
+                        <input
+                          type="text"
+                          value={rule.closedMessage || ''}
+                          disabled={!rule.enabled}
+                          onChange={(e) => updateDeadlineField(key, { closedMessage: e.target.value })}
+                          placeholder="Message displayed to users if deadline has passed and hard-block is active"
+                          style={inputStyle}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}
@@ -7191,6 +7396,30 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
                                   <FileText size={13} />
                                   <span>Manuscript</span>
                                 </a>
+                                {sub.cameraReadyPdfUrl && (
+                                  <a
+                                    href={sub.cameraReadyPdfUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    title={`Camera-Ready: ${sub.cameraReadyFileName || 'PDF'}`}
+                                    style={{
+                                      display: 'inline-flex',
+                                      alignItems: 'center',
+                                      gap: '4px',
+                                      padding: '5px 10px',
+                                      backgroundColor: '#ecfdf5',
+                                      color: '#047857',
+                                      border: '1px solid #6ee7b7',
+                                      borderRadius: '6px',
+                                      fontSize: '0.78rem',
+                                      fontWeight: 700,
+                                      textDecoration: 'none'
+                                    }}
+                                  >
+                                    <CheckCircle2 size={13} />
+                                    <span>Camera-Ready</span>
+                                  </a>
+                                )}
 
                                 <button
                                   type="button"
