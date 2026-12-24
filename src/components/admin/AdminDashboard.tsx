@@ -311,10 +311,24 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
       alert('No activity logs to export.');
       return;
     }
-    const headers = ['Timestamp', 'Category', 'Action', 'Actor Name', 'Actor Email', 'Target ID', 'Summary'];
+    const formatLogTimestampBKK = (iso: string) => {
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return iso || '';
+      return d.toLocaleString('en-GB', {
+        timeZone: 'Asia/Bangkok',
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false
+      }) + ' (GMT+7)';
+    };
+    const headers = ['Timestamp (GMT+7)', 'Category', 'Action', 'Actor Name', 'Actor Email', 'Target ID', 'Summary'];
     const esc = (v: string | undefined) => `"${String(v || '').replace(/"/g, '""')}"`;
     const rows = auditLogsList.map(log => [
-      esc(log.createdAt),
+      esc(formatLogTimestampBKK(log.createdAt)),
       esc(log.category),
       esc(log.action),
       esc(log.actorName),
@@ -9157,7 +9171,16 @@ export default function AdminDashboard({ isOpen, onClose, onRequireAuth }: Admin
                           return (
                             <tr key={log.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
                               <td style={{ padding: '10px 14px', whiteSpace: 'nowrap', color: '#64748b', fontSize: '0.78rem' }}>
-                                {new Date(log.createdAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                                {new Date(log.createdAt).toLocaleString('en-GB', {
+                                  timeZone: 'Asia/Bangkok',
+                                  day: 'numeric',
+                                  month: 'short',
+                                  year: 'numeric',
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                  second: '2-digit',
+                                  hour12: false
+                                })} <span style={{ color: '#94a3b8' }}>(GMT+7)</span>
                               </td>
                               <td style={{ padding: '10px 14px', whiteSpace: 'nowrap' }}>
                                 <span style={{ padding: '2px 8px', borderRadius: '9999px', fontSize: '0.72rem', fontWeight: 700, backgroundColor: cat.bg, color: cat.color }}>
